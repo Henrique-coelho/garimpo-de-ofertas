@@ -1,10 +1,17 @@
 # Garimpo de Ofertas
 
-Acha o que já está vendendo na Biblioteca de Anúncios da Meta, dá nota pelo que **você** procura e ajuda a montar a sua página e os seus anúncios.
+Analisa sinais de atividade na Biblioteca de Anúncios da Meta, dá nota pelo que **você** procura e ajuda a montar a sua página e os seus anúncios.
 
 Roda no seu computador. Sem conta, sem senha, sem mensalidade e sem chave de IA.
 
 ![Tela Pra você, com as ofertas ordenadas pela nota de quem usa](docs/fotos/voce.jpg)
+
+## Radar de campanhas
+
+Este fork acrescenta comparação de ofertas, histórico diário por busca e anunciante,
+simulação de margem, auditoria de páginas e registro de experimentos A/B.
+Veja [como interpretar o Radar](docs/radar.md) antes de tomar decisões.
+Os dados ficam no SQLite local. Nenhum serviço de IA é necessário.
 
 ## Começar
 
@@ -30,7 +37,7 @@ npm run exemplo
 
 ![Primeira pergunta do onboarding](docs/fotos/perguntas.jpg)
 
-**2. Procura.** As respostas viram buscas na Biblioteca de Anúncios, uma por vez, com pausa. Ele junta os anúncios do mesmo vendedor, abre a página de venda e guarda os criativos que ficam no ar.
+**2. Procura.** As respostas viram buscas na Biblioteca de Anúncios, uma por vez, com pausa. Ele agrupa anúncios pelo destino, abre a página de venda e guarda os criativos que ficam no ar.
 
 **3. Dá nota.** A mesma oferta tem nota diferente pra quem tem 15 dias e pra quem quer assinatura. Cada nota vem com o motivo.
 
@@ -73,7 +80,7 @@ Usa a assinatura que você já tem. Sem o Claude, o painel funciona igual, com n
 
 | Critério | De onde vem |
 |---|---|
-| Prova de que vende | dias no ar, variações e anúncios novos |
+| Atividade publicitária | idade até a última observação recente, variações e textos distintos |
 | Se paga na 1ª venda | preço contra o custo provável de uma venda |
 | Tamanho da dor, volta a usar, fácil de fazer, custo por cliente | estimativa pelo texto, trocada quando alguém lê a oferta |
 | Espaço no mercado | quantos vendem a mesma coisa |
@@ -93,7 +100,7 @@ O peso de cada um depende do seu objetivo. Quem quer caixa rápido dá 35% pra p
 | `npm run ler -- importar` | traz as respostas |
 | `npm test` | roda os testes |
 
-Tudo o que ele acha fica na pasta `dados/`, no seu computador. Pra recomeçar do zero, feche o painel e apague essa pasta. Os criativos guardados param em 10 GB.
+Tudo o que ele acha fica na pasta `dados/`, no seu computador. Pra recomeçar do zero, feche o painel e apague essa pasta. O download automático de criativos verifica o limite de 10 GB entre lotes. Capturas de páginas e downloads manuais podem ultrapassá-lo.
 
 ## Antes de usar
 

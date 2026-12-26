@@ -40,12 +40,13 @@ test('agrupa anúncios do mesmo site, mede a prova e recalcula quando o perfil m
   assert.ok(forca(180, 100, 10) === 10 && forca(30, 3, 1) < 4);
   const ins = db.prepare('INSERT INTO ads(id,page_id,pagina,inicio,variacoes,titulo,texto,descricao,link,dominio,video,img,avatar,categoria) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)'); const t = db.prepare('INSERT INTO ad_termo VALUES(?,?)'); const dia = (d) => Math.floor(Date.now() / 1000) - d * 86400;
   [['1', 'p1', 90, 8], ['2', 'p2', 10, 4]].forEach(([id, pg, d, v]) => { ins.run(id, pg, 'Loja', dia(d), v, 'Kit de contratos editáveis', 'Pare de perder tempo. Por apenas R$ 47', '', 'https://kit.example/a', 'kit.example', '', '', '', ''); t.run(id, 'contador'); });
+  db.prepare('UPDATE ads SET visto_em=?').run(new Date().toISOString());
   assert.deepEqual(agrupar(), { anuncios: 2, ofertas: 1 });
   const o = db.prepare('SELECT o.*, e.sua, e.regua, e.area, e.angulos FROM ofertas o JOIN extra e USING(chave)').get();
   assert.equal(o.anuncios, 2); assert.equal(o.paginas, 2); assert.equal(o.dias, 90); assert.equal(o.preco, 47); assert.equal(o.regua, 1); assert.equal(o.area, 'escritorio');
   gravar('perfil', P.limpar({ tipos: ['app'] })); require('../src/agrupar.js').avaliarTudo(); assert.ok(db.prepare('SELECT sua FROM extra').get().sua < o.sua);
 });
 test('conta de vendas e endereço da busca', () => {
-  const c = P.conta(100, P.limpar({})); assert.ok(c.cpa === 50 && c.empate > 80 && c.empate < 81 && c.vendas === 289); assert.equal(P.conta(null, P.limpar({})), null);
+  const c = P.conta(100, P.limpar({})); assert.ok(Math.abs(c.cpa-83.33333333)<0.001 && c.empate > 80 && c.empate < 81 && c.vendas === null); assert.equal(P.conta(null, P.limpar({})), null);
   assert.match(endereco('novo:dentista'), /start_date\[min\]=\d{4}-.*q=dentista$/); assert.match(endereco('pagina:123'), /view_all_page_id=123$/);
 });

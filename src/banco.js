@@ -11,6 +11,13 @@ fs.mkdirSync(path.join(PASTA, 'midia'), { recursive: true });
 const db = new DatabaseSync(path.join(PASTA, 'garimpo.db'));
 
 db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=8000;
+CREATE TABLE IF NOT EXISTS rodadas(id INTEGER PRIMARY KEY, termo TEXT, em TEXT);
+CREATE TABLE IF NOT EXISTS vistos(rodada INTEGER, ad TEXT, pagina TEXT, variacoes INTEGER, PRIMARY KEY(rodada,ad)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS por_ad ON vistos(ad);
+CREATE TABLE IF NOT EXISTS agenda(termo TEXT PRIMARY KEY, dias INTEGER);
+CREATE TABLE IF NOT EXISTS sinais(chave TEXT PRIMARY KEY, ultimo TEXT, rodadas INTEGER, familias INTEGER, recentes INTEGER);
+CREATE TABLE IF NOT EXISTS destinos(site TEXT PRIMARY KEY, rota TEXT);
+CREATE TABLE IF NOT EXISTS versoes(chave TEXT, em TEXT, titulo TEXT, preco REAL, url TEXT, PRIMARY KEY(chave,em));
 CREATE TABLE IF NOT EXISTS termos(termo TEXT PRIMARY KEY, grupo TEXT, ordem INTEGER, estado TEXT DEFAULT 'pendente', total TEXT, lidos INTEGER, lido_em TEXT);
 CREATE TABLE IF NOT EXISTS ads(id TEXT PRIMARY KEY, page_id TEXT, pagina TEXT, categoria TEXT, curtidas INTEGER, avatar TEXT, inicio INTEGER, variacoes INTEGER,
   formato TEXT, titulo TEXT, texto TEXT, descricao TEXT, botao TEXT, link TEXT, dominio TEXT, img TEXT, video TEXT, visto_em TEXT);

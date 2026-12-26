@@ -6,8 +6,9 @@ const { precos } = require('./leitura.js'); const { candidata } = require('./agr
 const SEM = /(^|\.)(instagram\.com|facebook\.com|fb\.me|m\.me|wa\.me|whatsapp\.com|t\.me)$/;
 
 async function abrirPaginas({ quantas = 30, abas = 3 } = {}) {
-  const fila = db.prepare(`SELECT chave, link, dominio FROM ofertas WHERE ${candidata()} AND link<>'' AND chave NOT IN (SELECT chave FROM paginas) ORDER BY forca DESC LIMIT ?`).all(quantas);
+  const fila = db.prepare(`SELECT chave, link, dominio FROM ofertas WHERE ${candidata()} AND link<>'' AND chave NOT IN (SELECT chave FROM paginas WHERE julianday('now')-julianday(lida_em)<7) ORDER BY forca DESC LIMIT ?`).all(quantas);
   if (!fila.length) return { ok: 0, ruim: 0 };
+  const historico = db.prepare('INSERT OR IGNORE INTO versoes VALUES(?,?,?,?,?)');
   const grava = db.prepare('INSERT OR REPLACE INTO paginas VALUES(?,?,?,?,?,?,?,?,?)'); const nav = await abrir(); let ok = 0, ruim = 0; const agora = () => new Date().toISOString();
   async function uma(o) {
     if (!/^https?:/.test(o.link) || SEM.test(o.dominio)) { grava.run(o.chave, o.link, '', 'sem página', '', '', '', '', agora()); return; }
@@ -24,6 +25,9 @@ async function abrirPaginas({ quantas = 30, abas = 3 } = {}) {
       const f = await aba.cmd('Page.captureScreenshot', { format: 'jpeg', quality: 62, captureBeyondViewport: true, clip: { x: 0, y: 0, width: 412, height: Math.min(Math.max(d.h, 900), 9000), scale: 1 } });
       const nome = 'p' + createHash('md5').update(o.chave).digest('hex').slice(0, 14) + '.jpg';
       if (f.result?.data) fs.writeFileSync(path.join(PASTA, 'midia', nome), Buffer.from(f.result.data, 'base64'));
+      const anterior = db.prepare('SELECT * FROM paginas WHERE chave=?').get(o.chave);
+      if (anterior?.precos) historico.run(o.chave, anterior.lida_em, anterior.titulo, JSON.parse(anterior.precos).principal, anterior.final);
+      historico.run(o.chave, agora(), d.t, precos(d.x).principal, d.u);
       grava.run(o.chave, o.link, d.u, d.x.length < 200 ? 'pouco texto' : 'ok', d.t, d.x, JSON.stringify(precos(d.x)), f.result?.data ? nome : '', agora()); ok++;
     } catch (e) { grava.run(o.chave, o.link, '', 'erro: ' + e.message.slice(0, 80), '', '', '', '', agora()); ruim++; } finally { await aba?.fechar(); }
   }

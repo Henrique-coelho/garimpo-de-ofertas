@@ -1,13 +1,14 @@
 // O que os concorrentes repetem e o que está sobrando. Conta só oferta que passou na sua régua de prova.
 const { db, ler } = require('./banco.js'); const { ANGULOS, FUNIS, angulos } = require('./leitura.js'); const { candidata } = require('./agrupar.js'); const { AREAS } = require('./areas.js'); const { dinheiro } = require('./produto.js'); const { limpar, regua } = require('./perfil.js');
-const mediana = (l) => { const s = [...l].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : null; };
+const { frequencia } = require('./sinais.js');
+const mediana = (l) => { const s = [...l].sort((a, b) => a - b); return s.length ? (s[Math.floor((s.length-1)/2)]+s[Math.floor(s.length/2)])/2 : null; };
 
 function mercado(area = '') {
   const L = db.prepare(`SELECT o.chave, o.nome, o.preco, o.recorrente, o.forca, o.dias, o.variacoes, o.videos, o.anuncios, o.tipo, e.area, e.angulos, e.funil, e.gancho, e.sua FROM ofertas o JOIN extra e USING(chave)
     WHERE ${candidata(undefined, 'o.')} ${area ? 'AND e.area=?' : ''} ORDER BY o.forca DESC`).all(...(area ? [area] : []));
   const n = L.length; const voz = db.prepare('SELECT * FROM voz ORDER BY id DESC LIMIT 200').all(); const pedem = new Map(); voz.forEach((v) => angulos(v.frase).forEach((a) => pedem.set(a, (pedem.get(a) || 0) + 1)));
   // saturado: 3 ou mais ofertas e pelo menos 3 em cada 10. livre: quase ninguém usa. "pedido": o público fala disso.
-  const ang = Object.entries(ANGULOS).map(([k, [nome]]) => { const usam = L.filter((o) => o.angulos.split(',').includes(k)).length; const uso = n ? usam / n : 0; return { k, nome, usam, uso, pedem: pedem.get(k) || 0, estado: usam >= 3 && uso >= 0.3 ? 'saturado' : usam < 3 || uso < 0.1 ? 'livre' : 'normal' }; }).sort((a, b) => b.usam - a.usam);
+  const ang = Object.entries(ANGULOS).map(([k, [nome]]) => { const usam = L.filter((o) => o.angulos.split(',').includes(k)).length; const uso = n ? usam / n : 0; return { k, nome, usam, uso, pedem: pedem.get(k) || 0, estado: frequencia(n, usam) }; }).sort((a, b) => b.usam - a.usam);
   const conta = (f) => Object.entries(L.reduce((m, o) => { const k = f(o); m[k] = (m[k] || 0) + 1; return m; }, {})).sort((a, b) => b[1] - a[1]);
   const precos = L.map((o) => o.preco).filter(Boolean); const faixa = (a, b) => precos.filter((p) => p >= a && p < b).length; const vistos = new Set();
   return { n, angulos: ang, voz, funis: conta((o) => o.funil).filter(([k]) => k).map(([k, q]) => ({ nome: FUNIS[k], q })),
@@ -22,7 +23,7 @@ function relatorio(area = '') {
 Feito em ${new Date().toLocaleDateString('pt-BR')}. Entram ofertas com pelo menos ${g.dias} dias no ar e ${g.variacoes} variações. Tempo no ar é sinal de venda, não prova.
 
 ## Resumo
-- ${m.n} ofertas passaram na régua.
+- ${m.n} ofertas passaram na régua. ${m.n < 15 ? 'Amostra insuficiente para classificar ângulos.' : 'Frequência de uso não mede demanda.'}
 - Preço do meio: ${m.precos.mediana ? dinheiro(m.precos.mediana) : 'não achei'} (li o preço de ${m.precos.lidos}). ${m.mensal} cobram todo mês.
 - Funil mais comum: ${m.funis[0]?.nome || 'não achei'}.
 - Assunto mais repetido: ${doEstado('saturado')[0]?.nome || 'nenhum passou de 3 em cada 10'}.
@@ -36,10 +37,10 @@ ${m.top.map((o) => `| ${cel(o.nome)} | ${o.sua} | ${o.dias} | ${o.variacoes} | $
 ## Primeiras frases que estão no ar
 ${lista(m.ganchos.map((x) => `"${cel(x.gancho)}" (${cel(x.nome)}, ${x.dias} dias)`))}
 
-## Ângulos saturados
+## Ângulos frequentes na amostra
 ${lista(doEstado('saturado').map((a) => `${a.nome}: ${a.usam} de ${m.n}`))}
 
-## Ângulos livres
+## Ângulos pouco observados
 ${lista(doEstado('livre').map((a) => `${a.nome}: ${a.usam} de ${m.n}${a.pedem ? `, e ${a.pedem} frase(s) do público falam disso` : ''}`))}
 
 ## O que o público diz

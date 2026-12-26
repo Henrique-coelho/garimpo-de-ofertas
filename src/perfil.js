@@ -77,7 +77,7 @@ function limpar(r = {}) {
 }
 
 /* ---------- nota ---------- */
-const CRITERIOS = { prova: 'Prova de que vende', caixa: 'Se paga na 1ª venda', dor: 'Tamanho da dor', volta: 'A pessoa volta a usar', facil: 'Fácil de fazer', custo: 'Custo por cliente', espaco: 'Espaço no mercado' };
+const CRITERIOS = { prova: 'Atividade publicitária', caixa: 'Faixa de preço', dor: 'Tamanho da dor', volta: 'A pessoa volta a usar', facil: 'Fácil de fazer', custo: 'Custo por cliente', espaco: 'Espaço no mercado' };
 const PESO = { prova: 25, dor: 20, volta: 20, facil: 15, custo: 10, espaco: 10 };
 const PESO_CAIXA = { prova: 35, caixa: 25, facil: 20, dor: 10, custo: 5, espaco: 5 };
 const PESO_DE = {
@@ -139,8 +139,8 @@ function avaliar(o, n, r) {
   if (o.tipo === 'app' && r.habilidades.some((h) => h === 'ia' || h === 'programo')) m('+', 'Você sabe montar app', 0.4);
   if (o.tipo === 'arquivo' && r.habilidades.some((h) => h === 'design' || h === 'escrevo')) m('+', 'Você sabe montar arquivo', 0.3);
   for (const e of r.evitar) if (EVITAR[e][1].test(t)) m('-', EVITAR[e][0], -2.5);
-  if (n.prova >= 7) motivos.push(['+', 'Prova forte: muito tempo e muitas variações no ar']);
-  if (n.espaco >= 7) motivos.push(['+', 'Poucos vendendo a mesma coisa']);
+  if (n.prova >= 7) motivos.push(['+', 'Atividade alta em duração e variações']);
+  if (n.espaco >= 7) motivos.push(['+', 'Poucos resultados semelhantes na amostra']);
   if (n.caixa <= 4) motivos.push(['-', 'Preço baixo pra pagar anúncio']);
   return { nota: lim(nota), motivos };
 }
@@ -160,10 +160,13 @@ function termos(r) {
   const vistos = new Set(); const fila = [...meus, ...intercalar(porArea, porArea.slice(Math.ceil(porArea.length / 2)), formato, recentes)];
   return fila.filter(([t]) => !vistos.has(t) && vistos.add(t)).slice(0, max);
 }
-// Conta de uma venda: gasta metade do preço em anúncio e vê o que sobra. "empate" é o máximo por venda sem perder dinheiro.
+// Cenário ilustrativo de uma compra. O Radar permite alterar todas as premissas.
 function conta(preco, r) {
-  if (!preco) return null; const { imposto, taxa, anuncio } = r.custos; const meta = Number(r.meta); const extra = 1 + anuncio / 100;
-  const entra = preco * (1 - (imposto + taxa) / 100); const cpa = preco * 0.5; const vendas = Math.ceil(meta / (entra - cpa * extra));
-  return { preco, meta, empate: entra / extra, cpa, vendas, verba: vendas * cpa * extra, vendasTeste: Math.floor(Number(r.verba) / (cpa * extra)) };
+  if (!preco) return null;
+  const { calcular } = require('./economia.js');
+  const meta = Number(r.meta);
+  const { cpa, cac, saldo, empate } = calcular({ preco, ...r.custos });
+  const vendas = saldo > 0 ? Math.ceil(meta / saldo) : null;
+  return { preco, meta, empate, cpa, vendas, verba: vendas ? vendas * cac : null, vendasTeste: Math.floor(Number(r.verba) / cac) };
 }
 module.exports = { BLOCOS, PERGUNTAS, PADRAO, CRITERIOS, PESO, PESO_CAIXA, EVITAR, limpar, media, pesos, regua, estimar, avaliar, termos, conta };

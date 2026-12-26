@@ -22,7 +22,11 @@ async function principal() {
   const resto = (async () => {
     await espera(90000);
     for (;;) {
-      const ultima = !lendo; agrupar(); const p = await abrirPaginas(); const m = tamanho() < LIMITE_GB ? await guardarMidia() : 0;
+      const ultima = !lendo;
+      agrupar();
+      const opcoes = ler('coleta', { paginas:true, midia:true });
+      const p = opcoes.paginas ? await abrirPaginas() : { ok:0, ruim:0 };
+      const m = opcoes.midia && tamanho() < LIMITE_GB ? await guardarMidia() : 0;
       if (p.ok || m) { agrupar(); avisar({ fase: 'paginas', texto: `${p.ok} páginas abertas e ${m} criativos guardados` }); }
       if (!p.ok && !p.ruim && !m) { if (ultima) return; for (let s = 0; s < 24 && lendo; s++) await espera(5000); }
     }

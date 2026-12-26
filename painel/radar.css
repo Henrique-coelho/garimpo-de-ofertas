@@ -1,0 +1,33 @@
+#nav{overflow-y:auto}
+#lab,#lab>*{min-width:0}
+#lab .abas{gap:5px;border-bottom:1px solid var(--fio);padding-bottom:12px}
+#lab .ativo{background:var(--texto);color:var(--carta)}
+#lab .faixa{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;border-radius:20px;background:linear-gradient(120deg,#122541,#155458);color:#e6f7fa;padding:24px;font-size:.85rem}
+#lab strong{display:block;font-size:2rem;letter-spacing:-.03em;color:white}
+#lab .leitura{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 78px 72px 104px 120px;padding:20px;gap:14px;border-bottom:1px solid var(--fio);overflow-wrap:anywhere}
+#lab .leitura small{display:block;color:var(--fraco)}
+#lab meter{width:90px;display:block;accent-color:var(--verde)}
+#lab .leitura details{grid-column:1/-1;font-size:.875rem}
+#lab summary,.aud summary{cursor:pointer;color:var(--link);font-weight:550}
+#lab details p,.aud p,.aud h3{margin:10px 0;overflow-wrap:anywhere}
+#lab .nome{font-weight:650;color:var(--link);overflow-wrap:anywhere}
+#lab .rolar{max-width:100%;overflow-x:auto;border-radius:14px;background:var(--carta)}
+#lab table{border-spacing:0;width:100%;font-size:.9rem;font-variant-numeric:tabular-nums}
+#lab td,#lab th{padding:14px 12px;border-bottom:1px solid var(--fio);text-align:left;min-width:115px;overflow-wrap:anywhere}
+#lab th{background:var(--cinza)}
+#lab tr td:first-child{font-weight:550;min-width:142px}
+#lab .entradas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:16px}
+#lab label{font-size:.875rem;font-weight:550}
+#lab label input{display:block;margin-top:6px;width:100%;font-weight:400}
+#lab select.campo{width:auto;max-width:100%}
+#lab .neg{color:var(--verm)}
+#lab .barras{display:flex;gap:4px;height:52px;align-items:end}
+#lab .barras i{background:var(--acao);width:24px;border-radius:4px 4px 0 0}
+@media(max-width:720px){
+ #lab .leitura{grid-template-columns:1fr 1fr 1fr;gap:10px;padding:14px}
+ #lab .leitura>div:first-child,#lab .leitura>.bt{grid-column:1/-1}
+ #lab .faixa{grid-template-columns:1fr 1fr;padding:16px}
+ #lab .abas .bt{padding:7px 9px;font-size:.85rem}
+ #lab .linha input.campo{min-width:100%}
+ #nav button.n{min-width:0;font-size:.62rem}
+}

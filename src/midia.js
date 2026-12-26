@@ -5,8 +5,16 @@ const { db, PASTA } = require('./banco.js'); const { candidata } = require('./ag
 const DIR = path.join(PASTA, 'midia');
 async function baixar(url, nome, limite) {
   if (!/^https:\/\/[a-z0-9.-]+\.(fbcdn\.net|facebook\.com|cdninstagram\.com)\//i.test(url || '')) return '';
-  const r = await fetch(url, { signal: AbortSignal.timeout(30000) }); if (!r.ok || Number(r.headers.get('content-length') || 0) > limite) return '';
-  const b = Buffer.from(await r.arrayBuffer()); if (b.length < 500 || b.length > limite) return '';
+  const r = await fetch(url, { redirect:'error', signal: AbortSignal.timeout(30000) }); if (!r.ok || Number(r.headers.get('content-length') || 0) > limite) return '';
+  const partes = [];
+  let total = 0;
+  for await (const parte of r.body) {
+    total += parte.length;
+    if (total > limite) return '';
+    partes.push(parte);
+  }
+  if (total < 500) return '';
+  const b = Buffer.concat(partes);
   fs.writeFileSync(path.join(DIR, nome), b); return nome;
 }
 const grava = db.prepare("INSERT INTO midia(ad,img,video) VALUES(?,?,?) ON CONFLICT(ad) DO UPDATE SET img=CASE WHEN excluded.img<>'' THEN excluded.img ELSE img END, video=CASE WHEN excluded.video<>'' THEN excluded.video ELSE video END");

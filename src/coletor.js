@@ -15,9 +15,15 @@ function anuncio(a) {
     s.cta_text || c.cta_text || '', link, dominio(link), v.video_preview_image_url || i.resized_image_url || i.original_image_url || '', v.video_sd_url || v.video_hd_url || '', agora()];
 }
 const COLS = 'id,page_id,pagina,categoria,curtidas,avatar,inicio,variacoes,formato,titulo,texto,descricao,botao,link,dominio,img,video,visto_em'.split(',');
-const insAd = db.prepare(`INSERT INTO ads(${COLS}) VALUES(${COLS.map(() => '?')}) ON CONFLICT(id) DO UPDATE SET variacoes=max(variacoes,excluded.variacoes), img=excluded.img, video=excluded.video, avatar=excluded.avatar, visto_em=excluded.visto_em`);
+const insAd = db.prepare(`INSERT INTO ads(${COLS}) VALUES(${COLS.map(() => '?')}) ON CONFLICT(id) DO UPDATE SET variacoes=excluded.variacoes, titulo=excluded.titulo, texto=excluded.texto, link=excluded.link, dominio=excluded.dominio, img=excluded.img, video=excluded.video, avatar=excluded.avatar, visto_em=excluded.visto_em`);
 const insT = db.prepare('INSERT OR IGNORE INTO ad_termo(ad,termo) VALUES(?,?)');
-const guardar = (lista, termo) => lista.length && lote(() => lista.forEach((a) => { const l = anuncio(a); insAd.run(...l); insT.run(l[0], termo); }));
+function guardar(lista, termo) {
+  const linhas = lista.map(anuncio);
+  lote(() => {
+    for (const l of linhas) { insAd.run(...l); insT.run(l[0], termo); }
+    require('./historico.js').registrar(termo, linhas);
+  });
+}
 
 function endereco(termo) {
   // "pagina:123" abre os anúncios de um anunciante; "novo:x" traz só os dos últimos 21 dias; sem prefixo, só os que já passaram disso.
@@ -64,7 +70,7 @@ async function coletar({ max = Infinity, rolagens = 14, avisar = () => {} } = {}
   const marca = db.prepare('UPDATE termos SET estado=?, total=?, lidos=?, lido_em=? WHERE termo=?');
   try {
     while (feitos < max) {
-      const t = db.prepare("SELECT termo, grupo FROM termos WHERE estado='pendente' ORDER BY ordem LIMIT 1").get();
+      const t = db.prepare("SELECT termo, grupo FROM termos WHERE estado='pendente' AND (?=0 OR termo IN (SELECT termo FROM agenda)) ORDER BY ordem LIMIT 1").get(process.argv.includes('--agenda') ? 1 : 0);
       if (!t) { avisar({ fase: 'fim', texto: 'Todas as buscas foram lidas' }); break; }
       avisar({ fase: 'lendo', termo: t.termo, texto: `Lendo "${t.termo.replace(/^novo:/, '')}"` });
       let r;

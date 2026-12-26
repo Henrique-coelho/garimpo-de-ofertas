@@ -9,8 +9,8 @@ const um = (sql, ...a) => db.prepare(sql).get(...a); const todos = (sql, ...a) =
 
 /* ---------- garimpo rodando ---------- */
 let filho = null;
-function ligar() {
-  if (filho || EXEMPLO) return; filho = fork(path.join(__dirname, 'garimpar.js'), ['--dados', PASTA], { stdio: ['ignore', 'ignore', 'pipe', 'ipc'], execArgv: ['--no-warnings'] });
+function ligar(agenda = false) {
+  if (filho || EXEMPLO) return; filho = fork(path.join(__dirname, 'garimpar.js'), ['--dados', PASTA, ...(agenda ? ['--agenda'] : [])], { stdio: ['ignore', 'ignore', 'pipe', 'ipc'], execArgv: ['--no-warnings'] });
   let erro = ''; filho.stderr.on('data', (d) => { erro = (erro + d).slice(-600); });
   filho.on('exit', (c) => { if (c && erro) gravar('andamento', { fase: 'parou', texto: 'O garimpo parou: ' + (/Error: (.+)/.exec(erro)?.[1] || erro.split('\n')[0]).slice(0, 200), em: Date.now() }); filho = null; });
 }
@@ -42,12 +42,14 @@ function voce() {
 function oferta(chave) {
   const o = um(`SELECT ${CAMPOS}, o.link, o.texto, o.paginas, o.termos, e.notas, e.angulos, m.nota minha, m.anotacao, an.* , o.chave chave, o.nome nome, o.preco preco, e.nota nota, e.rapido rapido, an.preco precoLido, e.notas notas ${DE} WHERE o.chave=?`, chave); if (!o) return null;
   const pg = um('SELECT final, estado, titulo, precos, foto FROM paginas WHERE chave=?', chave); delete o.tags; const tags = todos('SELECT tag FROM oferta_tag WHERE chave=?', chave).map((x) => x.tag);
-  return { ...o, motivos: JSON.parse(o.motivos), notas: JSON.parse(o.notas), angulos: o.angulos.split(',').filter(Boolean).map((a) => ANGULOS[a][0]), tags, funilNome: FUNIS[o.funil], areaNome: AREAS[o.area]?.[0] || '', pagina: pg && { ...pg, precos: pg.precos ? JSON.parse(pg.precos).todos : [] }, conta: P.conta(o.preco, perfil()),
-    ads: todos('SELECT a.id, a.pagina, a.titulo, a.texto, a.inicio, a.variacoes, a.img, a.video, mi.img foto, mi.video filme FROM oferta_ad oa JOIN ads a ON a.id=oa.ad LEFT JOIN midia mi ON mi.ad=a.id WHERE oa.chave=? ORDER BY a.variacoes DESC, a.inicio LIMIT 24', chave) };
+  return { ...o, auditoria: Lab.auditar(chave), motivos: JSON.parse(o.motivos), notas: JSON.parse(o.notas), angulos: o.angulos.split(',').filter(Boolean).map((a) => ANGULOS[a][0]), tags, funilNome: FUNIS[o.funil], areaNome: AREAS[o.area]?.[0] || '', pagina: pg && { ...pg, precos: pg.precos ? JSON.parse(pg.precos).todos : [] }, conta: P.conta(o.preco, perfil()),
+    ads: todos('SELECT a.id, a.page_id, a.pagina, a.titulo, a.texto, a.inicio, a.variacoes, a.img, a.video, mi.img foto, mi.video filme FROM oferta_ad oa JOIN ads a ON a.id=oa.ad LEFT JOIN midia mi ON mi.ad=a.id WHERE oa.chave=? ORDER BY a.variacoes DESC, a.inicio LIMIT 24', chave) };
 }
 const contagem = () => ({ anuncios: um('SELECT count(*) n FROM ads').n, ofertas: um('SELECT count(*) n FROM ofertas').n, passaram: um(`SELECT count(*) n FROM ofertas o WHERE ${candidata(undefined, 'o.')}`).n, lidas: um('SELECT count(*) n FROM analises').n, buscas: um('SELECT count(*) n FROM termos').n, feitas: um("SELECT count(*) n FROM termos WHERE estado<>'pendente'").n });
 const andamento = () => ({ rodando: Boolean(filho), exemplo: EXEMPLO, ...(ler('andamento', {})), contagem: contagem() });
+const Lab = require('./laboratorio.js');
 const GET = {
+  radar: () => Lab.painel(perfil()),
   estado: () => ({ perfil: perfil(), feito: Boolean(ler('perfil')), blocos: P.BLOCOS, padrao: P.PADRAO, criterios: P.CRITERIOS, areas: Object.fromEntries(Object.entries(AREAS).map(([k, [n]]) => [k, n])), funis: FUNIS, tags: Object.fromEntries(Object.entries(TAGS).map(([k, t]) => [k, { nome: t.nome, ajuda: t.ajuda, leitura: !t.regra }])), produto: produto(), campos: Produto.CAMPOS, modelos: MODELOS, andamento: andamento() }),
   andamento, voce, ofertas, oferta: (q) => oferta(q.get('chave')), mercado: (q) => mercado(AREAS[q.get('area')] ? q.get('area') : ''),
   termos: () => todos("SELECT termo, grupo, estado, total, lidos, lido_em FROM termos ORDER BY estado='pendente' DESC, CASE WHEN estado='pendente' THEN ordem END, lido_em DESC LIMIT 600"),
@@ -58,12 +60,22 @@ const GET = {
 };
 const texto = (t, n) => String(t ?? '').trim().slice(0, n);
 const POST = {
+  coleta: b => {
+    const opcoes = { paginas: b.paginas === true, midia: b.midia === true };
+    gravar('coleta', opcoes);
+    return opcoes;
+  },
+  simular: Lab.simular, experimento: Lab.experimento,
+  monitorar: b => {
+    if (EXEMPLO) throw Error('Monitoramento desativado no exemplo');
+    return Lab.monitorar(b);
+  },
   // Mudou o perfil: refaz as notas e troca as buscas que ainda não rodaram. O que você digitou à mão fica.
-  perfil: (b) => { const r = P.limpar(b.perfil); gravar('perfil', r); avaliarTudo(); if (!EXEMPLO) { db.exec("DELETE FROM termos WHERE estado='pendente' AND grupo<>'à mão'"); enfileirar(P.termos(r)); } if (b.ligar) ligar(); return { perfil: r, buscas: um("SELECT count(*) n FROM termos WHERE estado='pendente'").n }; },
+  perfil: (b) => { const r = P.limpar(b.perfil); gravar('perfil', r); avaliarTudo(); if (!EXEMPLO) { db.exec("DELETE FROM termos WHERE estado='pendente' AND grupo<>'à mão' AND termo NOT IN (SELECT termo FROM agenda)"); enfileirar(P.termos(r)); } if (b.ligar) ligar(); return { perfil: r, buscas: um("SELECT count(*) n FROM termos WHERE estado='pendente'").n }; },
   previa: (b) => { const r = P.limpar(b.perfil); const t = P.termos(r); return { pesos: P.pesos(r), buscas: t.length, primeiras: t.slice(0, 12).map((x) => x[0]), conta: P.conta(Math.min(297, Math.max(47, Number(r.preco.split('-')[0]) || 97)), r), regua: P.regua(r) }; },
   garimpo: (b) => { if (b.ligar) ligar(); else desligar(); return { rodando: Boolean(b.ligar) }; },
-  termos: (b) => { if (b.tirar) { db.prepare("DELETE FROM termos WHERE termo=? AND estado='pendente'").run(texto(b.tirar, 120)); return { ok: true }; } const l = texto(b.novos, 4000).split(/[\n,;]+/).map((x) => x.trim()).filter((x) => x.length > 2 && x.length < 120).slice(0, 200); const n = enfileirar(l.map((t) => [t, 'à mão'])); if (n) db.prepare("UPDATE termos SET ordem=ordem-100000 WHERE grupo='à mão' AND estado='pendente' AND ordem>=0").run(); return { novos: n }; },
-  meus: (b) => { if (!um('SELECT 1 x FROM ofertas WHERE chave=?', texto(b.chave, 300))) throw new Error('oferta não existe'); const a = um('SELECT * FROM meus WHERE chave=?', b.chave) || {}; const n = Number(b.nota); db.prepare('INSERT OR REPLACE INTO meus VALUES(?,?,?,?,?)').run(b.chave, b.status === undefined ? a.status ?? null : ['salva', 'descartada'].includes(b.status) ? b.status : null, b.nota === undefined ? a.nota ?? null : n >= 0 && n <= 10 && b.nota !== '' ? n : null, b.anotacao === undefined ? a.anotacao ?? null : texto(b.anotacao, 2000), new Date().toISOString()); return { ok: true }; },
+  termos: (b) => { if (b.tirar) { db.prepare("DELETE FROM termos WHERE termo=? AND estado='pendente' AND termo NOT IN (SELECT termo FROM agenda)").run(texto(b.tirar, 120)); return { ok: true }; } const l = texto(b.novos, 4000).split(/[\n,;]+/).map((x) => x.trim()).filter((x) => x.length > 2 && x.length < 120).slice(0, 200); const n = enfileirar(l.map((t) => [t, 'à mão'])); if (n) db.prepare("UPDATE termos SET ordem=ordem-100000 WHERE grupo='à mão' AND estado='pendente' AND ordem>=0").run(); return { novos: n }; },
+  meus: (b) => { if (!um('SELECT 1 x FROM ofertas WHERE chave=?', texto(b.chave, 4096))) throw new Error('oferta não existe'); const a = um('SELECT * FROM meus WHERE chave=?', b.chave) || {}; const n = Number(b.nota); db.prepare('INSERT OR REPLACE INTO meus VALUES(?,?,?,?,?)').run(b.chave, b.status === undefined ? a.status ?? null : ['salva', 'descartada'].includes(b.status) ? b.status : null, b.nota === undefined ? a.nota ?? null : n >= 0 && n <= 10 && b.nota !== '' ? n : null, b.anotacao === undefined ? a.anotacao ?? null : texto(b.anotacao, 2000), new Date().toISOString()); return { ok: true }; },
   produto: (b) => { const p = Produto.limpar(b.produto); gravar('produto', p); return { produto: p }; },
   voz: (b) => { if (b.tirar) db.prepare('DELETE FROM voz WHERE id=?').run(Number(b.tirar)); else { const f = texto(b.frase, 500); if (f.length < 5) throw new Error('escreva a frase'); const l = texto(b.link, 500); db.prepare('INSERT INTO voz(assunto,frase,link,em) VALUES(?,?,?,?)').run('', f, /^https?:\/\//i.test(l) ? l : '', new Date().toISOString()); } return { ok: true }; },
   exportar: (b) => ({ quantas: Leitura.exportar(Math.min(30, Math.max(1, Number(b.quantas) || 10))) }),
@@ -105,6 +117,19 @@ const servidor = http.createServer(async (req, res) => {
     return arquivo(req, res, path.join(PAINEL, p === '/' ? 'index.html' : path.basename(p)));
   } catch (e) { if (!res.headersSent) json(400, { erro: e.message }); else res.end(); }
 });
+// Sem agendamento do sistema. Só repete buscas escolhidas enquanto este servidor está ligado.
+if (!EXEMPLO) {
+  agrupar();
+  let dia = new Date().toISOString().slice(0,10);
+  setInterval(() => {
+    if (filho) return;
+    try {
+      const hoje = new Date().toISOString().slice(0,10);
+      if (dia !== hoje) { agrupar(); dia = hoje; }
+      if (require('./historico.js').agendar()) ligar(true);
+    } catch (e) { console.error(e.message); }
+  }, 60000).unref();
+}
 if (EXEMPLO) require('./exemplo.js').semear();
 servidor.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `A porta ${PORTA} já está em uso. O painel já deve estar aberto em http://localhost:${PORTA}` : e.message); process.exit(1); });
 servidor.listen(PORTA, '127.0.0.1', () => {
