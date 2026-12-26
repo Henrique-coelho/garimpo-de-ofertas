@@ -50,7 +50,10 @@ test('aceita só a substituição automática confirmada pelo documento final e 
   const codigo=(l,t=tela)=>D.conferir(l,frame,t,ids).codigo;
   assert.equal(codigo([a,b]),'ok');
   for(const l of [[a],[a,{...b,url:url+'2'}],[a,{...b,quadro:'outro'}],[a,{...b,loader:'errado'}],[a,b,a],[a,b,{...a,tipo:'XHR'}],[{...a,erro:{codigo:403,retry:60}},b]])assert.equal(codigo(l),403);
-  assert.equal(codigo([a,b],'12345678'),403);
+  assert.deepEqual(D.conferir([a,b],frame,'12345678',ids).confirmados,['12345678']);
+  assert.equal(codigo([a,b],'87654321'),403);
+  assert.equal(D.conferir([a,b],frame,'0 resultados',[]).codigo,'vazio');
+  assert.equal(D.conferir([a,b],frame,'',[]).codigo,403);
   assert.equal(codigo([a,b],'temporariamente bloqueado '+tela),403);
   assert.equal(codigo([a,b,{erro:{codigo:429,retry:10}}]),429);
 });

@@ -34,13 +34,16 @@ function conferir(eventos,frame,tela,ids){
   const [a,b]=docs;
   if(falhas.length!==1||falha.codigo!==403||falha.retry||docs.length!==2||
     !frame?.id||!frame.loaderId||a!==falhas[0]||a.url!==b.url||b.codigo!==200||
-    b.loader!==frame.loaderId||a.loader===b.loader||!ids.length) return falha;
+    b.loader!==frame.loaderId||a.loader===b.loader) return falha;
   const u=new URL(b.url);
   if(u.hostname!=='www.facebook.com'||u.pathname!=='/ads/library/') return falha;
   const visiveis=new Set(tela.match(/\b\d{8,}\b/g)||[]);
-  if(!ids.every(id=>visiveis.has(String(id)))) return falha;
-  if(['aviso','login'].includes(classificar(tela,0).codigo)) return falha;
-  return {codigo:'ok',etapa:'Documento 403 → 200 · '+ids.length+' IDs conferidos na tela'};
+  const pagina=classificar(tela,0).codigo;
+  if(['aviso','login'].includes(pagina)) return falha;
+  if(!ids.length&&pagina==='vazio') return {codigo:'vazio',etapa:'Documento 403 → 200 · zero resultados explícito'};
+  const confirmados=ids.filter(id=>visiveis.has(String(id)));
+  if(!confirmados.length) return falha;
+  return {codigo:'ok',confirmados,etapa:'Documento 403 → 200 · '+confirmados.length+' de '+ids.length+' IDs conferidos na tela'};
 }
 function classificar(tela,n,http){
   if(http) return http;

@@ -70,7 +70,9 @@ async function ler(aba, termo, status) {
   const frame=http?(await aba.cmd('Page.getFrameTree')).result?.frameTree?.frame:null;
   aba.ouvir(() => {});
   http=diag.conferir(eventos,frame,tela,[...vistos.keys()]);
-  return { lista: [...vistos.values()], total: /~?([\d.,]+(?:\s*mil)?)\s*resultados?/i.exec(tela)?.[1] || '', diagnostico:diag.classificar(tela,vistos.size,http) };
+  // O navegador pode antecipar dados de cartões ainda fora da tela.
+  const lista=http?.confirmados?http.confirmados.map(id=>vistos.get(id)):[...vistos.values()];
+  return { lista, total: /~?([\d.,]+(?:\s*mil)?)\s*resultados?/i.exec(tela)?.[1] || '', diagnostico:diag.classificar(tela,vistos.size,http) };
 }
 
 
