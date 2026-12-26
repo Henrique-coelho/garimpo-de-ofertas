@@ -4,6 +4,7 @@ const { db, lote, ler } = require('./banco.js');
 const { tipo, angulos, funil, gancho } = require('./leitura.js');
 const { areaDe } = require('./areas.js');
 const { idade, familia, destino, DIA, VALIDADE } = require('./sinais.js');
+const V=require('./volume.js');
 const P = require('./perfil.js');
 
 // Endereços que muita gente divide: aqui a oferta é da página do Facebook, não do site.
@@ -28,6 +29,7 @@ const TAGS = {
 };
 // Candidata: passou da sua régua, é do tipo que você quer e não é marca gigante.
 function candidata(r = P.limpar(ler('perfil', {})), a = '') {
+  if(r.objetivo==='volume') return `(${a}chave IN (SELECT chave FROM volume WHERE apta=1) AND ${a}dias>=${P.regua(r).dias} AND ${a}variacoes>=${P.regua(r).variacoes})`;
   const g = P.regua(r); const t = r.tipos.map((x) => `'${x}'`).join(',');
   return `(${a}tipo IN (${t}) AND ${a}dias>=${g.dias} AND ${a}variacoes>=${g.variacoes} AND coalesce(${a}curtidas,0)<400000)`;
 }
@@ -98,15 +100,17 @@ function agrupar() {
 function avaliarTudo() {
   const r = P.limpar(ler('perfil', {})); const g = P.regua(r);
   // vale calcular: quem passou de um mínimo, quem já foi lido e quem está subindo rápido
+  const movimentos=V.tendencias();
   const L = db.prepare(`SELECT o.*, an.notas lidas, an.tags, an.preco precoLido FROM ofertas o LEFT JOIN analises an ON an.chave=o.chave
-    WHERE an.chave IS NOT NULL OR (o.dias>=14 AND o.variacoes>=2) OR o.anuncios>=4 OR o.chave IN (SELECT chave FROM meus) OR o.chave IN (SELECT chave FROM sinais WHERE recentes=0)`).all();
+    WHERE ?=1 OR an.chave IS NOT NULL OR (o.dias>=14 AND o.variacoes>=2) OR o.anuncios>=4 OR o.chave IN (SELECT chave FROM meus) OR o.chave IN (SELECT chave FROM sinais WHERE recentes=0)`).all(r.objetivo==='volume'?1:0);
   const pg = db.prepare('SELECT final, texto FROM paginas WHERE chave=?');
   // Compara a mediana das contagens por termo para limitar o efeito de buscas raras.
   const cheio = new Map();
   for (const o of L) if (o.dias >= 30 && o.variacoes >= 3) for (const t of o.termos.split('|')) cheio.set(t.replace(/^novo:/, ''), (cheio.get(t.replace(/^novo:/, '')) || 0) + 1);
   lote(() => {
-    db.exec('DELETE FROM extra; DELETE FROM oferta_tag');
+    db.exec('DELETE FROM volume; DELETE FROM extra; DELETE FROM oferta_tag');
     const e = db.prepare('INSERT INTO extra VALUES(?,?,?,?,?,?,?,?,?,?,?,?)'); const t = db.prepare('INSERT INTO oferta_tag VALUES(?,?,?)');
+    const insVolume=db.prepare('INSERT INTO volume VALUES(?,?,?,?,?,?)');
     const up = db.prepare('UPDATE analises SET nota=?, rapido=?, notas=? WHERE chave=?');
     for (const o of L) {
       const buscas = o.termos.split('|').filter((x) => x && !x.startsWith('pagina:')); const pagina = pg.get(o.chave);
@@ -119,7 +123,17 @@ function avaliarTudo() {
       const n = lidas ? { ...est, ...lidas, prova: o.forca } : est;
       const texto = `${o.titulo} ${o.texto}`; o.area = areaDe(buscas, `${o.nome} ${texto}`);
       const ang = angulos(texto).join(','); const nota = P.media(n); const rapido = P.media(n, P.PESO_CAIXA); const s = P.avaliar(o, n, r);
-      const passou = o.dias >= g.dias && o.variacoes >= g.variacoes ? 1 : 0;
+      const f=V.classificar(o);
+      const vetos=s.motivos.filter(m=>m[0]==='-' && r.evitar.some(k=>P.EVITAR[k][0]===m[1]));
+      const tipoOk=r.tipos.includes(f.formato==='Ferramenta pontual'?'app':'arquivo');
+      const apta=f.apta&&tipoOk&&!vetos.length;
+      insVolume.run(o.chave,apta?1:0,f.formato,!tipoOk?'Fora do formato':vetos[0]?.[1]||f.esforco,f.tema,f.epoca);
+      if(r.objetivo==='volume'){
+        const m=movimentos.get(o.chave);
+        s.nota=V.nota(o,{...f,apta},m,r);
+        s.motivos=[...vetos,[apta?'+':'-',f.formato+' · '+f.esforco],['+',m?.estado||'Sem série comparável']];
+      }
+      const passou = (r.objetivo!=='volume'||apta) && o.dias >= g.dias && o.variacoes >= g.variacoes ? 1 : 0;
       e.run(o.chave, o.area, funil(o.link, o.dominio, pagina), ang, gancho(o.texto || o.titulo), JSON.stringify(n), nota, rapido, s.nota, JSON.stringify(s.motivos), lidas ? 1 : 0, passou);
       if (lidas) up.run(nota, lidas.caixa == null ? null : rapido, JSON.stringify({ ...lidas, prova: o.forca }), o.chave);
       const x = { ...o, n, nota, rapido, angulos: ang }; const doLeitor = JSON.parse(o.tags || '[]');

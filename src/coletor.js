@@ -2,6 +2,7 @@
 // Uma abertura por busca. O orçamento persiste no SQLite.
 const { abrir, espera } = require('./navegador.js');
 const { db, lote } = require('./banco.js');
+const diag=require('./diagnostico.js');
 const DIAS = 21; const ritmo = require('./ritmo.js');
 const agora = () => new Date().toISOString();
 
@@ -32,8 +33,8 @@ function endereco(termo) {
   const corte = new Date(Date.now() - DIAS * 864e5).toISOString().slice(0, 10); const novo = termo.startsWith('novo:');
   return `${base}&search_type=keyword_unordered&sort_data[mode]=total_impressions&sort_data[direction]=desc&start_date[min]=${novo ? corte : ''}&start_date[max]=${novo ? '' : corte}&q=${encodeURIComponent(termo.replace(/^novo:/, ''))}`;
 }
-async function ler(aba, termo) {
-  const vistos = new Map(); const esperando = new Set(); let limite = false, retry = 0;
+async function ler(aba, termo, status) {
+  const vistos = new Map(); const esperando = new Set(); let http=null;
   const somar = (txt) => {
     for (const parte of txt.split('\n')) {
       if (!parte.includes('collation_count') && !parte.includes('has_next_page')) continue;
@@ -45,11 +46,11 @@ async function ler(aba, termo) {
   };
   aba.ouvir(async (d) => {
     if (d.method==='Network.responseReceived') {
-      const r=d.params.response;
-      if (r.status===429 || ([401,403,503].includes(r.status) && /graphql|ads\/library/i.test(r.url))) {
-        limite=true;
-        const valor=r.headers?.['retry-after']||r.headers?.['Retry-After'];
-        retry=Math.max(retry, Number(valor)||((Date.parse(valor)-Date.now())/1000)||0);
+      const erro=diag.resposta(d.params.response);
+      if(erro) {
+        const retry=Math.max(http?.retry||0,erro.retry);
+        if(!http || erro.codigo===429) http=erro;
+        http.retry=retry; status.http=http;
       }
     }
     if (d.method === 'Network.responseReceived' && /graphql/.test(d.params.response.url)) esperando.add(d.params.requestId);
@@ -63,7 +64,7 @@ async function ler(aba, termo) {
   somar(String(await aba.avaliar(`[...document.querySelectorAll('script[type="application/json"]')].map(x=>x.textContent).filter(x=>x.includes('collation_count')||x.includes('has_next_page')).join('\\n')`) || ''));
   const tela = String(await aba.avaliar('document.body.innerText') || '');
   aba.ouvir(() => {});
-  return { lista: [...vistos.values()], total: /~?([\d.,]+(?:\s*mil)?)\s*resultados?/i.exec(tela)?.[1] || '', retry, travou: limite || /temporariamente|tente novamente mais tarde|muitas solicita|fazer login para continuar/i.test(tela.slice(0,2000)) };
+  return { lista: [...vistos.values()], total: /~?([\d.,]+(?:\s*mil)?)\s*resultados?/i.exec(tela)?.[1] || '', diagnostico:diag.classificar(tela,vistos.size,http) };
 }
 
 
@@ -71,7 +72,7 @@ async function coletar({max=Infinity, avisar=()=>{}, apos=async()=>{}}={}) {
   const agenda=process.argv.includes('--agenda');
   const pendente=db.prepare("SELECT termo FROM termos WHERE estado='pendente' AND (?=0 OR termo IN (SELECT termo FROM agenda)) ORDER BY ordem LIMIT 1");
   const marca=db.prepare('UPDATE termos SET estado=?, total=?, lidos=?, lido_em=? WHERE termo=?');
-  let feitos=0, vazios=0;
+  let feitos=0;
   while(feitos<max) {
     const t=pendente.get(agenda?1:0);
     if(!t) break;
@@ -86,24 +87,26 @@ async function coletar({max=Infinity, avisar=()=>{}, apos=async()=>{}}={}) {
       continue;
     }
     avisar({fase:'lendo',termo:t.termo,texto:'Lendo '+t.termo});
-    let r, nav;
+    const status={}; let r, nav, etapa='abrir navegador';
     try {
-      nav=await abrir();
-      r=await ler(await nav.aba(),t.termo);
+      nav=await abrir(); etapa='ler biblioteca';
+      r=await ler(await nav.aba(),t.termo,status);
     } catch {
-      avisar({fase:'parou',texto:'Erro ao consultar a biblioteca. Coleta parada sem nova tentativa.'});
+      const falha=diag.registrar({codigo:'navegador',...status.http,termo:t.termo,etapa});
+      avisar({fase:'parou',texto:falha.texto});
       return false;
     } finally { nav?.fechar(); ritmo.concluirBusca(); }
-    if(r.travou || (!r.lista.length && ++vazios>=2)) {
-      ritmo.suspender(r.retry);
-      avisar({fase:'limite',texto:'Sinal de limite ou respostas vazias. Coleta suspensa por pelo menos 24 h. Retome manualmente.'});
+    const evento=diag.registrar({...r.diagnostico,termo:t.termo,n:r.lista.length});
+    if(evento.parar) {
+      avisar({fase:'parou',texto:evento.texto});
       return false;
     }
-    if(r.lista.length) { vazios=0; guardar(r.lista,t.termo); }
+    if(r.lista.length) guardar(r.lista,t.termo);
     marca.run(r.lista.length?'lido':'vazio',r.total,r.lista.length,agora(),t.termo);
     feitos++;
     avisar({fase:'leu',texto:r.lista.length+' anúncios observados'});
     await apos();
+    if(require('./banco.js').ler('agendaPausada',false) && process.send) { avisar({fase:'parou',texto:'Coleta pausada. Confira o diagnóstico.'}); return false; }
   }
   return true;
 }

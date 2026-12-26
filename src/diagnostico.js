@@ -1,0 +1,43 @@
+const {ler,gravar,lote}=require('./banco.js');
+const ritmo=require('./ritmo.js');
+const rotulos={
+  401:'Autenticação exigida',403:'Acesso recusado',429:'Excesso de requisições informado pelo servidor',
+  503:'Serviço indisponível',login:'Pedido de login',aviso:'Aviso de acesso temporariamente restrito',
+  vazio:'Nenhum resultado confirmado',incerto:'Não foi possível interpretar a página',
+  navegador:'Erro de navegação',ok:'Leitura concluída',legado:'Pausa antiga sem causa específica registrada'
+};
+function prazo(valor,agora=Date.now()){
+  if(!valor) return 0;
+  const segundos=Number(valor);
+  const t=Number.isFinite(segundos)?segundos:(Date.parse(valor)-agora)/1000;
+  return Number.isFinite(t)&&t>0?Math.ceil(t):0;
+}
+function resposta(r){
+  let u;
+  try {u=new URL(r.url);}catch{return null;}
+  if(!/(^|\.)facebook\.com$/i.test(u.hostname)) return null;
+  const origem=/\/graphql\b/i.test(u.pathname)?'GraphQL':/\/ads\/library\b/i.test(u.pathname)?'Biblioteca':'';
+  if(!origem || ![401,403,429,503].includes(r.status)) return null;
+  const header=Object.entries(r.headers||{}).find(([k])=>k.toLowerCase()==='retry-after');
+  return {origem,codigo:r.status,retry:prazo(header?.[1])};
+}
+function classificar(tela,n,http){
+  if(http) return http;
+  if(n) return {codigo:'ok'};
+  const t=tela.slice(0,2500);
+  if(/fazer login para continuar|log in to continue|entre para continuar/i.test(t)) return {codigo:'login'};
+  if(/temporariamente bloquead|temporarily blocked|tente novamente mais tarde|muitas solicitações|too many requests|try again later/i.test(t)) return {codigo:'aviso'};
+  if(/^\s*~?0 resultados?\b|nenhum resultado|no results|não encontramos (?:nenhum )?resultado/im.test(t)) return {codigo:'vazio'};
+  return {codigo:'incerto'};
+}
+function registrar({codigo,origem='Biblioteca',termo='',retry=0,n=0,em=Date.now(),etapa=''}){
+  const parar=!['ok','vazio','legado'].includes(codigo);
+  const texto=rotulos[codigo]||'Erro sem classificação';
+  const evento={codigo,origem,termo,em,n,texto,etapa,ate:retry?em+retry*1000:0};
+  lote(()=>{
+    gravar('diagnosticos',[evento,...ler('diagnosticos',[])].slice(0,100));
+    if(parar) ritmo.suspender(retry);
+  });
+  return {parar,texto: texto+(parar?'. Fila parada para revisão.':'')};
+}
+module.exports={prazo,resposta,classificar,registrar};

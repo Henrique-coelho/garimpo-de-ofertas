@@ -7,6 +7,7 @@ const varias = (id, titulo, ajuda, opcoes) => ({ id, tipo: 'varias', titulo, aju
 const BLOCOS = [
   { nome: 'Objetivo', perguntas: [
     uma('objetivo', 'O que você procura agora?', 'É o que mais pesa na nota de cada oferta.', [
+      ['volume', 'Ofertas de baixo esforço', 'Arquivos e ferramentas pontuais, com entrega automática e manutenção pequena'],
       ['caixa', 'Caixa rápido', 'Vender logo, com algo fácil de montar'],
       ['dura', 'Um negócio que dura', 'Uma dor que existe o ano inteiro'],
       ['recorrencia', 'Renda todo mês', 'Assinatura, com cliente que fica'],
@@ -81,6 +82,7 @@ const CRITERIOS = { prova: 'Atividade publicitária', caixa: 'Faixa de preço', 
 const PESO = { prova: 25, dor: 20, volta: 20, facil: 15, custo: 10, espaco: 10 };
 const PESO_CAIXA = { prova: 35, caixa: 25, facil: 20, dor: 10, custo: 5, espaco: 5 };
 const PESO_DE = {
+  volume:{prova:30,facil:35,custo:15,caixa:20},
   caixa: PESO_CAIXA, dura: PESO,
   recorrencia: { prova: 20, volta: 35, dor: 20, facil: 10, custo: 10, espaco: 5 },
   modelar: { prova: 50, dor: 15, facil: 15, caixa: 10, custo: 5, espaco: 5 },
@@ -153,6 +155,12 @@ function termos(r) {
   const areas = r.areas.length ? r.areas : Object.keys(AREAS);
   const concorrentes = String(r.concorrentes).split('\n').map((x) => x.trim()).filter((x) => x.length > 2).map((x) => { const id = /view_all_page_id=(\d+)|^(\d{8,})$/.exec(x); return id ? 'pagina:' + (id[1] || id[2]) : x; });
   const meus = [...de('concorrente', concorrentes), ...intercalar(de('dor', separar(r.palavras.dor)), de('desejo', separar(r.palavras.desejo)), de('categoria', separar(r.palavras.categoria))), ...de('meu assunto', separar(r.saber))];
+  if (r.objetivo==='volume') {
+    const formatos=['kit digital','modelos editáveis','arquivo para imprimir','pack de artes','guia em PDF','planilha pronta','ebook prático','calculadora de preço','convites digitais','gerador de etiquetas','checklist editável','livro personalizado','kit volta às aulas','apostila digital','kit de atividades'];
+    const niches=['confeitaria','artesanato','professores','manicure','papelaria','festas','fotografia','decoração','crochê','educação infantil','concursos','beleza','pet','vendas','casamento','organização','culinária','pequenos negócios','autônomos','escola'];
+    const base=[...new Set([...meus.map(x=>x[0]),...formatos,...['kit','planilha','modelos','pack','guia','PDF','atividades','calculadora','templates','arquivos'].flatMap(f=>niches.map(n=>f+' '+n))])];
+    return base.flatMap(t=>t.startsWith('pagina:')?[[t,'concorrente']]:[[t,'digital'],['novo:'+t,'descoberta']]).slice(0,max);
+  }
   const porArea = intercalar(...areas.map((a) => de(a, palavrasDe[a])));
   const formato = intercalar(...r.tipos.map((t) => de('formato', lista(FORMATOS[t]))));
   // quem quer achar cedo também procura anúncio com menos de 21 dias

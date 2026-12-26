@@ -30,7 +30,15 @@ export function laboratorio({api,esc,grana,avisar,ir,topo,estado}) {
   const escolhidas = new Set();
   const $ = s=>document.querySelector(s);
   const valor = n=>n==null?'—':grana(n);
+  const simples=o=>o.apta&&o.recentes;
+  const alta=o=>o.movimento?.estado.startsWith('Expansão');
+  const padrao=()=>estado().perfil?.objetivo==='volume'?'Baixo esforço':'Recentes';
   const filtros = {
+    'Baixo esforço':simples,
+    'Expansão observada ou sustentada':o=>simples(o)&&alta(o),
+    'Expansão sustentada':o=>simples(o)&&o.movimento?.estado==='Expansão sustentada',
+    'Sazonais':o=>simples(o)&&o.epoca,
+    'Ferramentas pontuais':o=>simples(o)&&o.formato==='Ferramenta pontual',
     'Recentes':o=>o.recentes>0,
     'Novos anúncios':o=>o.novos30>=5,
     'Para devs':o=>['arquivo','app'].includes(o.tipo),
@@ -40,16 +48,17 @@ export function laboratorio({api,esc,grana,avisar,ir,topo,estado}) {
   };
   function selecionadas() { return dados.itens.filter(o=>escolhidas.has(o.chave)); }
   function lista() {
-    const itens = dados.itens.filter(o=>filtros[filtro||'Recentes'](o) && [o.nome,o.chave,o.titulo,o.gancho].join(' ').toLowerCase().includes(busca.toLowerCase()));
+    const itens = dados.itens.filter(o=>filtros[filtro||padrao()](o) && [o.nome,o.chave,o.titulo,o.gancho,o.tema,o.formato,o.epoca].join(' ').toLowerCase().includes(busca.toLowerCase()));
     const linhas = itens.slice(0,limite).map(o=>`<article class="leitura">
       <div><button class="nome" data-oferta="${esc(o.chave)}">${esc(o.nome||o.dominio)}</button>
-      <p class="corta">${esc(o.titulo||o.gancho)}</p><small class="fraco">${esc(destino(o))} · ${valor(o.preco)}${o.recorrente?'/mês':''}</small></div>
+      <p class="fraco">${esc(o.formato)} · ${esc(o.tema)} · ${esc(o.movimento?.estado||'Sem série')}</p><p class="corta">${esc(o.titulo||o.gancho)}</p><small class="fraco">${esc(destino(o))} · ${valor(o.preco)}${o.recorrente?'/mês':''}</small></div>
       <div><b>${o.anuncios}</b><small>Anúncios</small></div><div><b>${o.familias}</b><small>Textos</small></div>
       <div><b>${o.confianca}/100</b><small>Evidência</small><meter min="0" max="100" value="${o.confianca}"></meter></div>
       ${botao('alternar',escolhidas.has(o.chave)?'Remover':'Comparar',esc(o.chave),escolhidas.has(o.chave)?'sec':'neutro')}
       <details><summary>${dia(o.ultimo)} · ${o.rodadas} dia(s) de coleta · ${o.riscos.length} pontos de atenção</summary>
       ${o.riscos.map(t=>`<p>${t}</p>`).join('')}<p>Verifique se o produto depende da audiência da marca e se a margem cobre aquisição e suporte.</p>
-      ${o.tipo==='arquivo'?'<p>Hipótese para devs · Teste se automatizar uma tarefa recorrente justificaria uma assinatura.</p>':''}
+      <p>${esc(o.esforco)} · ${esc(o.epoca||'Sem data sazonal detectada')}</p>
+      ${estado().perfil?.objetivo!=='volume'&&o.tipo==='arquivo'?'<p>Hipótese para devs · Teste se automatizar uma tarefa recorrente justificaria uma assinatura.</p>':''}
       ${botao('preco','Simular margem',o.preco||'')}</details></article>`).join('');
     return `<div class="linha entre"><b>${itens.length} resultados</b>${botao('aba','Comparar ('+escolhidas.size+'/4)','Comparar','sec')}</div>
     <div class="grupo">${linhas||'<p class="pad">Nenhuma oferta neste recorte. Confira as buscas e os filtros.</p>'}</div>
@@ -60,7 +69,7 @@ export function laboratorio({api,esc,grana,avisar,ir,topo,estado}) {
     return `<div class="faixa">${[[l.length,'Ofertas recentes'],[l.filter(x=>x.novos30>=5).length,'Com 5+ anúncios novos'],[l.filter(x=>x.preco).length,'Com preço'],[l.filter(x=>x.rodadas>1).length,'Vistas em dias distintos']].map(([n,t])=>`<div><strong>${numero(n)}</strong>${t}</div>`).join('')}</div>
     <p class="fraco">Ofertas avaliadas, ordenadas pela sua nota. Recentes têm uma leitura nos últimos 14 dias. Evidência mede cobertura de dados. Vendas e gasto dos concorrentes são desconhecidos.</p>
     <div class="linha"><input type="search" id="pesquisa-radar" class="campo cresce" placeholder="Buscar marca, produto ou domínio" aria-label="Buscar oferta" value="${esc(busca)}">
-    <select id="recorte" class="campo" aria-label="Filtrar">${Object.keys(filtros).map(k=>`<option ${k===filtro?'selected':''}>${k}</option>`).join('')}</select></div>
+    <select id="recorte" class="campo" aria-label="Filtrar">${Object.keys(filtros).map(k=>`<option ${k===(filtro||padrao())?'selected':''}>${k}</option>`).join('')}</select></div>
     <div id="achados" class="pilha">${lista()}</div>`;
   }
   function comparar() {
@@ -137,7 +146,45 @@ export function laboratorio({api,esc,grana,avisar,ir,topo,estado}) {
     f.elements.variante.value=variante.slice(0,80);
     f.elements.impressoes.focus();
   }});
-  const abas={Explorar:explorar,'Criativos IA':studio.abrir,Comparar:comparar,Simulador:simular,Histórico:monitor,Testes:testes};
+  function tracao(){
+    const lista=dados.itens.filter(simples);
+    const altas=lista.filter(alta).sort((a,b)=>Number(b.movimento.estado.endsWith('sustentada'))-Number(a.movimento.estado.endsWith('sustentada'))||b.movimento.delta-a.movimento.delta);
+    const temas=new Map();
+    for(const o of lista){
+      if(!temas.has(o.tema)) temas.set(o.tema,{paginas:new Set(),altas:new Set(),n:0});
+      const t=temas.get(o.tema); t.n++;
+      if(o.paginaId){t.paginas.add(o.paginaId);if(alta(o))t.altas.add(o.paginaId);}
+    }
+    const card=o=>{
+      const m=o.movimento;
+      return `<article class="grupo pad pilha"><div><button class="nome" data-oferta="${esc(o.chave)}">${esc(o.nome||o.dominio)}</button>
+      <p>${esc(o.gancho||o.titulo)}</p></div><p>${esc([o.tema,o.formato,o.epoca,o.esforco].filter(Boolean).join(' · '))} · ${valor(o.preco)}</p>
+      <p>${o.anuncios} anúncios na base · ${o.familias} textos · até ${o.dias} dias na última observação</p>
+      <b>${esc(m?.estado||'Sem série comparável')} ${m?m.serie.join(' → '):''}</b>
+      ${m?`<p>${esc(m.termo)} · ${m.antes?dia(m.desde)+' a ':''}${dia(m.em)}${m.antes?` · ${m.percentual}% · ${m.mantidos} mantidos · ${m.ausentes} ausentes · ${m.novos} novos na amostra, ${m.lancados} iniciados no período · ${m.textosNovos} textos novos`:''}</p>`:''}
+      <div class="linha">${!estado().andamento.exemplo&&/^\d+$/.test(o.paginaId)?botao('seguir','Enfileirar página',o.paginaId):''}${botao('preco','Simular margem',o.preco||'')}</div></article>`;
+    };
+    return `<section id="tracao" class="pilha"><div class="grupo pad pilha"><h2>${altas.length} em expansão entre ${lista.length} candidatas</h2>
+    <p>Compare a mesma página e destino na mesma busca, em leituras separadas por pelo menos 20 horas. Repita em Histórico após um e três dias. Enfileirar não inicia a coleta.</p>
+    <p>Exigimos pelo menos 2 anúncios a mais, alta de 30% e retenção de metade dos IDs anteriores. Para expansão sustentada, exigimos duas altas, busca por página, 5 IDs ou mais, lançamento e texto novo. A primeira tela varia e não revela gasto, vendas ou lucro.</p></div>
+    <details class="grupo pad" open><summary>Temas por páginas distintas</summary>${[...temas].sort((a,b)=>b[1].altas.size-a[1].altas.size||b[1].paginas.size-a[1].paginas.size).map(([k,t])=>`<p>${esc(k)} · ${t.n} ofertas · ${t.paginas.size} páginas · ${t.altas.size} com alta</p>`).join('')}<small>Uma página principal por oferta. Páginas podem ter o mesmo dono.</small></details>
+    <h2>Expansão observada</h2>${altas.map(card).join('')||'<p>Nenhuma alta confirmada na amostra por enquanto.</p>'}
+    <h2>Para investigar · até 15 ofertas por nota</h2>${lista.filter(o=>!alta(o)).slice(0,15).map(card).join('')||'<p>Sem outras candidatas.</p>'}</section>`;
+  }
+  let premissasAf={comissao:50,credito:90,estorno:10,conversao:2,cpc:0.7,verba:150};
+  function afiliados(){
+    const camposAf={comissao:'Comissão líquida por venda válida (R$)',credito:'Compras aprovadas e atribuídas (%)',estorno:'Estornos entre as atribuídas (%)',conversao:'Clique → compra bruta (%)',cpc:'CPC com tributos (R$)',verba:'Teste com tributos (R$)'};
+    return `<form class="grupo pad pilha" id="afiliados"><h2>Tráfego direto para produto digital</h2>
+    <p>Exemplo editável. Antes de anunciar, confirme com o produtor o uso de tráfego pago, marca e criativos. Confira o destino do link, atribuição e acesso ao relatório de vendas.</p>
+    <div class="entradas">${numeros(camposAf,premissasAf)}</div>${botao('afiliado','Calcular cenário','','sec')}<div id="retorno-af">${saldoAf()}</div></form>`;
+  }
+  function saldoAf(){
+    const {comissao,credito,estorno,conversao,cpc,verba}=premissasAf;
+    if(Math.max(credito,estorno,conversao)>100||!cpc||!conversao)return 'Confira os percentuais e informe CPC e conversão positivos.';
+    const teto=comissao*credito/100*(1-estorno/100), clique=teto*conversao/100;
+    return `<h2>${valor(clique)} por clique para empatar</h2><p>CPA máximo por compra bruta ${valor(teto)} · CPA projetado ${valor(cpc*100/conversao)}</p><p>Saldo esperado ${valor(verba*(clique/cpc-1))} · Com 25% menos conversão ${valor(verba*(clique*0.75/cpc-1))}</p><p>Use a comissão após custos por venda. O cálculo pressupõe custos fixos zero. O resultado real depende das comissões liberadas.</p>`;
+  }
+  const abas={Explorar:explorar,'Tração':tracao,Afiliados:afiliados,'Criativos IA':studio.abrir,Comparar:comparar,Simulador:simular,Histórico:monitor,Testes:testes};
   async function abrir() {
     dados = await api('radar');
     for (const k of escolhidas) if (!dados.itens.some(o=>o.chave===k)) escolhidas.delete(k);
@@ -154,6 +201,11 @@ export function laboratorio({api,esc,grana,avisar,ir,topo,estado}) {
   }
   async function acao(b) {
     const {lab,valor:v}=b.dataset;
+    if(lab==='afiliado'){
+      const form=$('#afiliados'); if(!form.reportValidity()) return;
+      premissasAf=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,Number(v)]));
+      $('#retorno-af').innerHTML=saldoAf();return;
+    }
     if (lab==='coleta') {
       await api('coleta',{paginas:$('#paginas-auto').checked,midia:$('#midia-auto').checked});
       return avisar('Opções salvas para os próximos lotes');
@@ -207,6 +259,7 @@ export function laboratorio({api,esc,grana,avisar,ir,topo,estado}) {
     if (e.target.id==='pesquisa-radar'||e.target.id==='recorte') {
       busca=$('#pesquisa-radar').value; filtro=$('#recorte').value; limite=20; $('#achados').innerHTML=lista();
     }
+    if(e.target.closest('#afiliados')) $('#retorno-af').textContent='Calcule novamente após alterar os dados.';
     if (e.target.closest('#contas')) $('#saldo').textContent='Premissas alteradas. Calcule para atualizar.';
   });
   document.addEventListener('submit',async e=>{

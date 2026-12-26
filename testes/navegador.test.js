@@ -21,6 +21,12 @@ test('o painel abre no navegador e todas as telas aparecem sem erro', { timeout:
     }
     const cabe = async () => assert.equal(await aba.avaliar('document.documentElement.scrollWidth<=innerWidth'),true,'Radar excedeu a tela');
     await cabe();
+    await clicar('[data-valor="Tração"]','#tracao');
+    await cabe();
+    await clicar('[data-valor=Afiliados]','#afiliados');
+    await clicar('[data-lab=afiliado]','#retorno-af h2');
+    assert.ok(await aba.avaliar("document.querySelector('#retorno-af').innerText.includes('0,81')"));
+    await cabe();
     await clicar('[data-valor="Criativos IA"]','#estudio');
     await cabe();
     await clicar('[data-valor=Explorar]','#achados');

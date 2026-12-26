@@ -108,7 +108,7 @@ Tudo o que ele acha fica na pasta `dados/`, no seu computador. Pra recomeçar do
 
 ## Antes de usar
 
-- **Os termos da Meta restringem coleta automática.** A biblioteca é pública e o programa lê devagar, sem login e sem disfarce, mas a decisão e o risco de usar são seus. O intervalo original de 25 a 45 segundos entre buscas é mantido, sem teto diário. Quando detecta bloqueio, para por pelo menos 24 horas e exige retomada manual.
+- **Os termos da Meta restringem coleta automática.** A biblioteca é pública e o programa lê devagar, sem login e sem disfarce, mas a decisão e o risco de usar são seus. O intervalo é de um minuto após cada busca. Confira o diagnóstico em Buscas antes da retomada manual. Veja [Tração e afiliados](docs/tracao.md).
 - **Aproveite a ideia, não copie.** Texto, imagem, vídeo e marca dos anúncios são de quem fez. O que foi guardado serve pra estudo.
 - **Não invente prova.** Os modelos escondem a seção de prova e a de urgência quando você não preenche.
 - **Os modelos não são consultoria jurídica.** Confira garantia, rodapé e política de privacidade do seu caso.

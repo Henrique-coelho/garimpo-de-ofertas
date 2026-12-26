@@ -7,7 +7,10 @@ async function baixar(url, nome, limite) {
   if (!/^https:\/\/[a-z0-9.-]+\.(fbcdn\.net|facebook\.com|cdninstagram\.com)\//i.test(url || '')) return '';
   const ritmo=require('./ritmo.js');
   if(ritmo.reservar('midia').espera) throw Error('Intervalo entre downloads ativo');
-  const r = await fetch(url, { redirect:'error', signal: AbortSignal.timeout(30000) }); if (r.status===429) ritmo.suspender(Number(r.headers.get('retry-after'))); if (!r.ok || Number(r.headers.get('content-length') || 0) > limite) return '';
+  const r = await fetch(url, { redirect:'error', signal: AbortSignal.timeout(30000) }); if (r.status===429) {
+    const diag=require('./diagnostico.js');
+    diag.registrar({codigo:429,origem:'Mídia',retry:diag.prazo(r.headers.get('retry-after'))});
+  } if (!r.ok || Number(r.headers.get('content-length') || 0) > limite) return '';
   const partes = [];
   let total = 0;
   for await (const parte of r.body) {

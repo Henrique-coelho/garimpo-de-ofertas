@@ -13,7 +13,7 @@ let filho = null;
 function ligar(agenda = false) {
   if (filho || EXEMPLO) return;
   const s=ritmo.situacao('busca');
-  if (s.trava>Date.now()) throw Error('Limite ativo até '+new Date(s.ate).toLocaleString('pt-BR'));
+  if (s.trava>Date.now()) throw Error('Prazo informado pelo servidor até '+new Date(s.ate).toLocaleString('pt-BR'));
   if(!agenda) gravar('agendaPausada',false);
   filho = fork(path.join(__dirname, 'garimpar.js'), ['--dados', PASTA, ...(agenda ? ['--agenda'] : [])], { stdio: ['ignore', 'ignore', 'pipe', 'ipc'], execArgv: ['--no-warnings'] });
   let erro = ''; filho.stderr.on('data', (d) => { erro = (erro + d).slice(-600); });
@@ -55,6 +55,7 @@ const andamento = () => ({ ritmo:ritmo.situacao('busca'), rodando: Boolean(filho
 const Lab = require('./laboratorio.js');
 const IA = require('./inteligencia.js');
 const GET = {
+  diagnosticos:()=> ler('diagnosticos',[]),
   iaBiblioteca: IA.biblioteca, iaEstado: IA.estado, iaLaudo:q=>IA.laudo(q.get('id')),
   radar: () => Lab.painel(perfil()),
   estado: () => ({ perfil: perfil(), feito: Boolean(ler('perfil')), blocos: P.BLOCOS, padrao: P.PADRAO, criterios: P.CRITERIOS, areas: Object.fromEntries(Object.entries(AREAS).map(([k, [n]]) => [k, n])), funis: FUNIS, tags: Object.fromEntries(Object.entries(TAGS).map(([k, t]) => [k, { nome: t.nome, ajuda: t.ajuda, leitura: !t.regra }])), produto: produto(), campos: Produto.CAMPOS, modelos: MODELOS, andamento: andamento() }),
