@@ -12,14 +12,16 @@ function prazo(valor,agora=Date.now()){
   const t=Number.isFinite(segundos)?segundos:(Date.parse(valor)-agora)/1000;
   return Number.isFinite(t)&&t>0?Math.ceil(t):0;
 }
-function resposta(r){
+function resposta(r,tipo=''){
   let u;
   try {u=new URL(r.url);}catch{return null;}
   if(!/(^|\.)facebook\.com$/i.test(u.hostname)) return null;
   const origem=/\/graphql\b/i.test(u.pathname)?'GraphQL':/\/ads\/library\b/i.test(u.pathname)?'Biblioteca':'';
   if(!origem || ![401,403,429,503].includes(r.status)) return null;
   const header=Object.entries(r.headers||{}).find(([k])=>k.toLowerCase()==='retry-after');
-  return {origem,codigo:r.status,retry:prazo(header?.[1])};
+  const recurso=({Document:'Documento',XHR:'Dados (XHR)',Fetch:'Dados (Fetch)',Script:'Script',Image:'Imagem',Stylesheet:'Estilos',Media:'Mídia'})[tipo]||'Outro recurso';
+  const rota=/^\/ads\/library\/?$/i.test(u.pathname)?'Página da Biblioteca':origem==='GraphQL'?'Consulta GraphQL':'Rota secundária da Biblioteca';
+  return {origem,codigo:r.status,retry:prazo(header?.[1]),etapa:recurso+' · '+rota};
 }
 function classificar(tela,n,http){
   if(http) return http;
@@ -33,7 +35,7 @@ function classificar(tela,n,http){
 function registrar({codigo,origem='Biblioteca',termo='',retry=0,n=0,em=Date.now(),etapa=''}){
   const parar=!['ok','vazio','legado'].includes(codigo);
   const texto=rotulos[codigo]||'Erro sem classificação';
-  const evento={codigo,origem,termo,em,n,texto,etapa,ate:retry?em+retry*1000:0};
+  const evento={codigo,origem,termo,em,n,texto,etapa,parcial:parar&&n>0,ate:retry?em+retry*1000:0};
   lote(()=>{
     gravar('diagnosticos',[evento,...ler('diagnosticos',[])].slice(0,100));
     if(parar) ritmo.suspender(retry);

@@ -32,6 +32,11 @@ test('distingue zero explícito, falha de leitura, login e recusa HTTP',()=>{
   assert.equal(D.resposta({url:'https://fakefacebook.com/graphql',status:429}),null);
   const http=D.resposta({url:'https://www.facebook.com/api/graphql/',status:429,headers:{'Retry-After':'180'}});
   assert.equal(D.classificar('0 resultados',2,http).codigo,429);
+  const falha=D.resposta({url:'https://www.facebook.com/ads/library/?q=privado',status:403},'Document');
+  assert.equal(falha.etapa,'Documento · Página da Biblioteca');
+  D.registrar({...falha,n:30});
+  assert.equal(ler('diagnosticos')[0].parcial,true);
+  assert.equal(JSON.stringify(ler('diagnosticos')).includes('privado'),false);
   gravar('trava',agora+dia);assert.equal(R.situacao('busca').espera,0);
   D.registrar({codigo:'incerto'});assert.equal(R.situacao('busca').trava,0);
   D.registrar(http);assert.ok(R.situacao('busca').trava>=agora+180000);

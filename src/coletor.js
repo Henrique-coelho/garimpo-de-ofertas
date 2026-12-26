@@ -46,7 +46,7 @@ async function ler(aba, termo, status) {
   };
   aba.ouvir(async (d) => {
     if (d.method==='Network.responseReceived') {
-      const erro=diag.resposta(d.params.response);
+      const erro=diag.resposta(d.params.response,d.params.type);
       if(erro) {
         const retry=Math.max(http?.retry||0,erro.retry);
         if(!http || erro.codigo===429) http=erro;
@@ -92,7 +92,7 @@ async function coletar({max=Infinity, avisar=()=>{}, apos=async()=>{}}={}) {
       nav=await abrir(); etapa='ler biblioteca';
       r=await ler(await nav.aba(),t.termo,status);
     } catch {
-      const falha=diag.registrar({codigo:'navegador',...status.http,termo:t.termo,etapa});
+      const falha=diag.registrar({codigo:'navegador',etapa,...status.http,termo:t.termo});
       avisar({fase:'parou',texto:falha.texto});
       return false;
     } finally { nav?.fechar(); ritmo.concluirBusca(); }
