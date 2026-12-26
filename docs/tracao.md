@@ -12,6 +12,16 @@ Para expansão sustentada, a busca deve ser por página, com duas altas em até 
 
 Use a aba Afiliados para comparar a comissão líquida esperada com o custo de uma compra bruta. Atribuição e aprovação entram juntas, depois vêm os estornos. Se o seu relatório já considera um desconto, não o aplique duas vezes. O exemplo é hipotético. Confirme as permissões do produtor e a atribuição do link antes de testar. Compare as comissões liberadas com o gasto total da campanha.
 
+## Coleta contínua
+
+Em Buscas, **Rodar uma vez** termina ao esvaziar a fila. **Ativar coleta contínua** também funciona durante uma rodada. O servidor mantém a escolha no banco e volta a verificar a fila ao ser reaberto. O computador precisa estar ligado e acordado.
+
+Cada termo do perfil atual volta a ficar disponível 24 horas depois da última leitura. Páginas e buscas com intervalo definido em Histórico ganham prioridade. O intervalo do Histórico prevalece para aquela busca. Termos avulsos só se repetem se agendados. Se nada estiver disponível, o painel mostra quando haverá nova leitura e o servidor espera sem consultar a Biblioteca.
+
+**Pausar coleta** desliga o modo contínuo e suspende o agendamento. Falhas de leitura também interrompem a coleta e exigem retomada manual.
+
+Na régua Descoberta ampla, o perfil de baixo esforço aceita uma oferta recente desde o primeiro anúncio. A opção Amplo gera até 720 buscas incluindo consultas por lançamentos e por anúncios mais antigos. Os critérios de expansão continuam separados.
+
 ## Pausas
 
 Buscas registra até 100 eventos locais. Erros preservam o termo pendente para revisão manual. Um HTTP 429 informa limitação naquela requisição. Um pedido de login, texto de aviso, erro técnico ou resposta vazia não comprovam suspensão da conta. Se uma única abertura de página retornar um documento 403 e o próprio navegador receber um documento 200 na mesma URL e no mesmo quadro, o coletor confere se o segundo documento é o final e grava apenas anúncios cujos IDs aparecem na tela. Sem nenhuma correspondência, só aceita uma busca vazia se não houver anúncios extraídos e a tela informar zero resultados. Essa recuperação fica registrada em Buscas. Uma falha adicional, um prazo de espera ou um documento final não confirmado interrompe a rodada. O coletor respeita Retry-After e espera um minuto após cada consulta. Os limites próprios de mídia e leitura de páginas permanecem separados.

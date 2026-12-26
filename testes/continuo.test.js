@@ -1,0 +1,36 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+process.env.DADOS=fs.mkdtempSync(path.join(os.tmpdir(),'continuo-'));
+const {db,gravar,ler}=require('../src/banco');
+const C=require('../src/continuo'),P=require('../src/perfil'),R=require('../src/ritmo');
+const V=require('../src/volume');
+test('perfil amplo cobre descoberta e conteúdo pronto, sem abrir mão dos limites',()=>{
+ const perfil=P.limpar({objetivo:'volume',regua:'descobrir',tamanho:'720'});
+ const l=new Set(P.termos(perfil).map(x=>x[0]));
+ assert.equal(l.size,720);
+ assert.ok(l.has('novo:gerador de histórias')&&l.has('flashcards'));
+ assert.deepEqual(P.regua(perfil),{dias:0,variacoes:1});
+ for(const texto of ['planner digital','gerador de histórias','retrato com IA','flashcards para imprimir'])assert.ok(V.classificar({texto}).apta);
+ assert.equal(V.classificar({texto:'planner digital com atendimento individual'}).apta,false);
+});
+test('ciclo persiste, prioriza páginas, respeita agenda, pausa e falhas',()=>{
+ const p=P.limpar({objetivo:'volume',concorrentes:'12345678'});
+ gravar('perfil',p);
+ const [pagina,digital]=P.termos(p);
+ const agora=Date.now(),dia=86400000;
+ const ins=db.prepare("INSERT INTO termos(termo,grupo,ordem,estado,lido_em) VALUES(?,?,1,'lido',?)");
+ for(const x of [pagina,digital,['antiga','outro'],['manual','à mão'],['agendada','à mão']])ins.run(...x,new Date(agora).toISOString());
+ db.exec("INSERT INTO agenda VALUES('agendada',3)");
+ assert.equal(C.ativo(),false);
+ C.ativar();assert.equal(ler('continuo'),true);
+ assert.equal(C.proxima(),agora+dia);
+ assert.equal(C.preparar(agora+dia-1),false);
+ assert.equal(C.preparar(agora+dia),true);
+ C.preparar(agora+dia);
+ const fila=()=>db.prepare("SELECT termo FROM termos WHERE estado='pendente' ORDER BY ordem").all().map(x=>x.termo);
+ assert.deepEqual(fila(),[pagina[0],digital[0]]);
+ C.pausar();assert.equal(C.preparar(agora+3*dia),false);
+ C.ativar();C.preparar(agora+3*dia);
+ assert.equal(fila()[0],'agendada');
+ R.suspender(90);assert.equal(C.ativo(),false);assert.throws(C.ativar);
+});

@@ -82,6 +82,8 @@ async function coletar({max=Infinity, avisar=()=>{}, apos=async()=>{}}={}) {
   const marca=db.prepare('UPDATE termos SET estado=?, total=?, lidos=?, lido_em=? WHERE termo=?');
   let feitos=0;
   while(feitos<max) {
+    if(process.send && require('./banco.js').ler('agendaPausada',false)) return false;
+    if(process.send&&!agenda) require('./continuo.js').preparar();
     const t=pendente.get(agenda?1:0);
     if(!t) break;
     const s=ritmo.reservar('busca');

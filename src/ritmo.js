@@ -28,6 +28,7 @@ function suspender(segundos=0) {
   if(Number.isFinite(segundos)&&segundos>0) {
     gravar('retryServidor',Math.max(ler('retryServidor',0),Date.now()+segundos*1000));
   }
+  gravar('continuo',false);
   gravar('agendaPausada',true);
 }
 module.exports={concluirBusca,situacao,reservar,suspender};

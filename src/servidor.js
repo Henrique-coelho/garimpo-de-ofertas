@@ -9,6 +9,7 @@ const um = (sql, ...a) => db.prepare(sql).get(...a); const todos = (sql, ...a) =
 
 /* ---------- garimpo rodando ---------- */
 const ritmo=require('./ritmo.js');
+const continuo=require('./continuo.js');
 let filho = null;
 function ligar(agenda = false) {
   if (filho || EXEMPLO) return;
@@ -17,9 +18,10 @@ function ligar(agenda = false) {
   if(!agenda) gravar('agendaPausada',false);
   filho = fork(path.join(__dirname, 'garimpar.js'), ['--dados', PASTA, ...(agenda ? ['--agenda'] : [])], { stdio: ['ignore', 'ignore', 'pipe', 'ipc'], execArgv: ['--no-warnings'] });
   let erro = ''; filho.stderr.on('data', (d) => { erro = (erro + d).slice(-600); });
-  filho.on('exit', (c) => { if (c && erro) gravar('andamento', { fase: 'parou', texto: 'O garimpo parou: ' + (/Error: (.+)/.exec(erro)?.[1] || erro.split('\n')[0]).slice(0, 200), em: Date.now() }); filho = null; });
+  filho.on('error',()=>continuo.pausar());
+  filho.on('exit', (c) => { if(c!==0 || ler('andamento',{}).fase==='parou') continuo.pausar(); if (c && erro) gravar('andamento', { fase: 'parou', texto: 'O garimpo parou: ' + (/Error: (.+)/.exec(erro)?.[1] || erro.split('\n')[0]).slice(0, 200), em: Date.now() }); filho = null; });
 }
-const desligar = () => { gravar('agendaPausada',true); filho?.send('parar'); };
+const desligar = () => { continuo.pausar(); filho?.send('parar'); };
 process.on('exit', () => filho?.kill()); for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(0));
 
 /* ---------- consultas ---------- */
@@ -51,7 +53,7 @@ function oferta(chave) {
     ads: todos('SELECT a.id, a.page_id, a.pagina, a.titulo, a.texto, a.inicio, a.variacoes, a.img, a.video, mi.img foto, mi.video filme FROM oferta_ad oa JOIN ads a ON a.id=oa.ad LEFT JOIN midia mi ON mi.ad=a.id WHERE oa.chave=? ORDER BY a.variacoes DESC, a.inicio LIMIT 24', chave) };
 }
 const contagem = () => ({ anuncios: um('SELECT count(*) n FROM ads').n, ofertas: um('SELECT count(*) n FROM ofertas').n, passaram: um(`SELECT count(*) n FROM ofertas o WHERE ${candidata(undefined, 'o.')}`).n, lidas: um('SELECT count(*) n FROM analises').n, buscas: um('SELECT count(*) n FROM termos').n, feitas: um("SELECT count(*) n FROM termos WHERE estado<>'pendente'").n });
-const andamento = () => ({ ritmo:ritmo.situacao('busca'), rodando: Boolean(filho), exemplo: EXEMPLO, ...(ler('andamento', {})), contagem: contagem() });
+const andamento = () => ({ continuo:continuo.ativo(), proximaRodada:continuo.proxima(), ritmo:ritmo.situacao('busca'), rodando: Boolean(filho), exemplo: EXEMPLO, ...(ler('andamento', {})), contagem: contagem() });
 const Lab = require('./laboratorio.js');
 const IA = require('./inteligencia.js');
 const GET = {
@@ -60,7 +62,7 @@ const GET = {
   radar: () => Lab.painel(perfil()),
   estado: () => ({ perfil: perfil(), feito: Boolean(ler('perfil')), blocos: P.BLOCOS, padrao: P.PADRAO, criterios: P.CRITERIOS, areas: Object.fromEntries(Object.entries(AREAS).map(([k, [n]]) => [k, n])), funis: FUNIS, tags: Object.fromEntries(Object.entries(TAGS).map(([k, t]) => [k, { nome: t.nome, ajuda: t.ajuda, leitura: !t.regra }])), produto: produto(), campos: Produto.CAMPOS, modelos: MODELOS, andamento: andamento() }),
   andamento, voce, ofertas, oferta: (q) => oferta(q.get('chave')), mercado: (q) => mercado(AREAS[q.get('area')] ? q.get('area') : ''),
-  termos: () => todos("SELECT termo, grupo, estado, total, lidos, lido_em FROM termos ORDER BY estado='pendente' DESC, CASE WHEN estado='pendente' THEN ordem END, lido_em DESC LIMIT 600"),
+  termos: () => todos("SELECT termo, grupo, estado, total, lidos, lido_em FROM termos ORDER BY estado='pendente' DESC, CASE WHEN estado='pendente' THEN ordem END, lido_em DESC LIMIT 1500"),
   ideias: (q) => { const p = produto(); const sat = mercado(perfil().areas.length === 1 ? perfil().areas[0] : '').angulos.filter((a) => a.estado === 'saturado').map((a) => a.k); return { exemplo: Produto.vazio(p), itens: ideias(Produto.vazio(p) ? Produto.EXEMPLO : p, { aparecer: perfil().aparecer, saturados: sat, volta: Math.max(0, Number(q.get('volta')) || 0) }) }; },
   pagina: (q) => { const { faltam, exemplo } = montar(q.get('modelo'), produto()); return { faltam, exemplo }; },
   anuncios: (q) => todos(`SELECT a.id, a.pagina, a.titulo, a.texto, a.variacoes, a.inicio, mi.img foto, mi.video filme, o.chave, e.sua FROM ads a JOIN oferta_ad oa ON oa.ad=a.id JOIN ofertas o ON o.chave=oa.chave JOIN extra e ON e.chave=o.chave JOIN midia mi ON mi.ad=a.id
@@ -82,7 +84,15 @@ const POST = {
   // Mudou o perfil: refaz as notas e troca as buscas que ainda não rodaram. O que você digitou à mão fica.
   perfil: (b) => { const r = P.limpar(b.perfil); gravar('perfil', r); avaliarTudo(); if (!EXEMPLO) { db.exec("DELETE FROM termos WHERE estado='pendente' AND grupo<>'à mão' AND termo NOT IN (SELECT termo FROM agenda)"); enfileirar(P.termos(r)); } if (b.ligar) ligar(); return { perfil: r, buscas: um("SELECT count(*) n FROM termos WHERE estado='pendente'").n }; },
   previa: (b) => { const r = P.limpar(b.perfil); const t = P.termos(r); return { pesos: P.pesos(r), buscas: t.length, primeiras: t.slice(0, 12).map((x) => x[0]), conta: P.conta(Math.min(297, Math.max(47, Number(r.preco.split('-')[0]) || 97)), r), regua: P.regua(r) }; },
-  garimpo: (b) => { if (b.ligar) ligar(); else desligar(); return { rodando: Boolean(b.ligar) }; },
+  garimpo: (b) => {
+    if(EXEMPLO) return andamento();
+    if(!b.ligar) desligar();
+    else if(b.continuo===true){
+      continuo.ativar();
+      if(!filho && continuo.preparar()) ligar();
+    } else ligar();
+    return andamento();
+  },
   termos: (b) => { if (b.tirar) { db.prepare("DELETE FROM termos WHERE termo=? AND estado='pendente' AND termo NOT IN (SELECT termo FROM agenda)").run(texto(b.tirar, 120)); return { ok: true }; } const l = texto(b.novos, 4000).split(/[\n,;]+/).map((x) => x.trim()).filter((x) => x.length > 2 && x.length < 120).slice(0, 200); const n = enfileirar(l.map((t) => [t, 'à mão'])); if (n) db.prepare("UPDATE termos SET ordem=ordem-100000 WHERE grupo='à mão' AND estado='pendente' AND ordem>=0").run(); return { novos: n }; },
   meus: (b) => { if (!um('SELECT 1 x FROM ofertas WHERE chave=?', texto(b.chave, 4096))) throw new Error('oferta não existe'); const a = um('SELECT * FROM meus WHERE chave=?', b.chave) || {}; const n = Number(b.nota); db.prepare('INSERT OR REPLACE INTO meus VALUES(?,?,?,?,?)').run(b.chave, b.status === undefined ? a.status ?? null : ['salva', 'descartada'].includes(b.status) ? b.status : null, b.nota === undefined ? a.nota ?? null : n >= 0 && n <= 10 && b.nota !== '' ? n : null, b.anotacao === undefined ? a.anotacao ?? null : texto(b.anotacao, 2000), new Date().toISOString()); return { ok: true }; },
   produto: (b) => { const p = Produto.limpar(b.produto); gravar('produto', p); return { produto: p }; },
@@ -135,7 +145,10 @@ if (!EXEMPLO) {
     try {
       const hoje = new Date().toISOString().slice(0,10);
       if (dia !== hoje) { agrupar(); dia = hoje; }
-      if (!ler('agendaPausada',false) && !ritmo.situacao('busca').espera && require('./historico.js').agendar()) ligar(true);
+      if(ler('agendaPausada',false)||ritmo.situacao('busca').espera) return;
+      if(continuo.ativo()){
+        if(continuo.preparar()) ligar();
+      } else if(require('./historico.js').agendar()) ligar(true);
     } catch (e) { console.error(e.message); }
   }, 60000).unref();
 }

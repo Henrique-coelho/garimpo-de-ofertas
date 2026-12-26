@@ -45,7 +45,7 @@ const BLOCOS = [
     varias('evitar', 'O que você não quer de jeito nenhum?', 'Eu tiro nota de oferta que cai aqui.', [
       ['saude', 'Promessa de saúde'], ['dinheiro', 'Promessa de dinheiro fácil'], ['fe', 'Religião'], ['epoca', 'Só vende numa época'], ['responsavel', 'Precisa de profissional que assine'], ['atendimento', 'Atender um por um']]),
     uma('regua', 'Quanta prova você exige?', 'Anúncio que continua no ar e ganha variações é sinal de que vende. Não é certeza.', [
-      ['firme', 'Muita', '60 dias no ar e 10 variações'], ['normal', 'O padrão', '30 dias no ar e 5 variações'], ['aberta', 'Pouca, quero achar cedo', '14 dias no ar e 2 variações']]),
+      ['firme', 'Muita', '60 dias no ar e 10 variações'], ['normal', 'O padrão', '30 dias no ar e 5 variações'], ['aberta', 'Pouca, quero achar cedo', '14 dias no ar e 2 variações'], ['descobrir','Descoberta ampla','Inclui lançamentos com um anúncio recente. Confira a expansão no Radar.']]),
     { id: 'custos', tipo: 'numeros', titulo: 'O que sai de cada venda?', ajuda: 'Uso na conta de lucro. Se não souber, deixe como está.', campos: [
       ['imposto', 'Imposto sobre a venda', 6], ['taxa', 'Taxa de quem recebe o pagamento', 2.4], ['anuncio', 'Imposto em cima do anúncio', 13.9]] },
   ] },
@@ -54,7 +54,7 @@ const BLOCOS = [
       ['dor', 'O problema', 'não consigo cobrar, multa da vigilância'], ['desejo', 'O que ele quer', 'fechar mais clientes, agenda cheia'], ['categoria', 'O que ele procura', 'planilha, contrato, aplicativo']] },
     { id: 'concorrentes', tipo: 'texto', titulo: 'Já conhece alguém que vende isso?', ajuda: 'Nome da página ou link da Biblioteca de Anúncios. Um por linha.', exemplo: 'Nome da página do concorrente', linhas: true },
     uma('tamanho', 'De quanto vai ser o primeiro garimpo?', 'Leva perto de 1 minuto por busca, sem pressa, pra não sobrecarregar a Biblioteca.', [
-      ['30', 'Rápido', '30 buscas, uns 30 minutos'], ['120', 'Médio', '120 buscas, umas 2 horas'], ['400', 'Completo', '400 buscas, umas 7 horas']]),
+      ['30', 'Rápido', '30 buscas, uns 30 minutos'], ['120', 'Médio', '120 buscas, umas 2 horas'], ['400', 'Completo', '400 buscas, umas 7 horas'], ['720','Amplo','Até 720 buscas, pelo menos 12 horas']]),
   ] },
 ];
 const PERGUNTAS = BLOCOS.flatMap((b) => b.perguntas);
@@ -97,7 +97,7 @@ function pesos(r) {
   if (r.verba === '300') { soma('caixa', 5); soma('custo', 5); }
   return p;
 }
-const REGUA = { firme: { dias: 60, variacoes: 10 }, normal: { dias: 30, variacoes: 5 }, aberta: { dias: 14, variacoes: 2 } };
+const REGUA = { descobrir:{dias:0,variacoes:1}, firme: { dias: 60, variacoes: 10 }, normal: { dias: 30, variacoes: 5 }, aberta: { dias: 14, variacoes: 2 } };
 const regua = (r) => REGUA[r.regua] || REGUA.normal;
 
 const lim = (x) => Math.max(0, Math.min(10, Math.round(x * 10) / 10));
@@ -158,13 +158,17 @@ function termos(r) {
   if (r.objetivo==='volume') {
     const formatos=['kit digital','modelos editáveis','arquivo para imprimir','pack de artes','guia em PDF','planilha pronta','ebook prático','calculadora de preço','convites digitais','gerador de etiquetas','checklist editável','livro personalizado','kit volta às aulas','apostila digital','kit de atividades'];
     const niches=['confeitaria','artesanato','professores','manicure','papelaria','festas','fotografia','decoração','crochê','educação infantil','concursos','beleza','pet','vendas','casamento','organização','culinária','pequenos negócios','autônomos','escola'];
-    const base=[...new Set([...meus.map(x=>x[0]),...formatos,...['kit','planilha','modelos','pack','guia','PDF','atividades','calculadora','templates','arquivos'].flatMap(f=>niches.map(n=>f+' '+n))])];
+    const extras=['jogo de investigação','caça ao tesouro','jogos para imprimir','planner digital','caderno de atividades','cartões de estudo','flashcards','mapas mentais','fichas de leitura','roteiros prontos','scripts de vendas','banco de prompts','prompts para IA','retrato com IA','foto em desenho','vídeo personalizado','livro infantil personalizado','história com nome','gerador de histórias','convite animado','comunicados para condomínio','planilha de precificação','lista de compras','cardápio semanal','adesivos digitais','arquivos de corte','padrões de bordado','presets para fotos','currículo editável','template notion','organizador de rotina','jogos para casais','diário de viagem','desafios para imprimir','simulado com gabarito','cartas para imprimir','brincadeiras sem tela','lembrancinhas para imprimir','álbum de figurinhas personalizado'];
+    const setores=[...niches,'viagem','idiomas','estudos','aniversário','rotina infantil','finanças pessoais','imobiliária','maquiagem','jardinagem','costura','desenho','música','barbearia','loja online','organização da casa','empreendedorismo','decoração de festas','redes sociais'];
+    const tipos=['kit','planilha','modelos','pack','guia','PDF','atividades','calculadora','templates','arquivos','checklist','planner'];
+    const cruzamentos=tipos.flatMap((_,j)=>setores.map((n,i)=>tipos[(j+i)%tipos.length]+' '+n));
+    const base=[...new Set([...meus.map(x=>x[0]),...intercalar(formatos,extras),...cruzamentos])];
     return base.flatMap(t=>t.startsWith('pagina:')?[[t,'concorrente']]:[[t,'digital'],['novo:'+t,'descoberta']]).slice(0,max);
   }
   const porArea = intercalar(...areas.map((a) => de(a, palavrasDe[a])));
   const formato = intercalar(...r.tipos.map((t) => de('formato', lista(FORMATOS[t]))));
   // quem quer achar cedo também procura anúncio com menos de 21 dias
-  const recentes = r.regua === 'aberta' || r.objetivo === 'caixa' ? porArea.filter((_, i) => i % 3 === 0).map(([t, g]) => ['novo:' + t, g]) : [];
+  const recentes = ['aberta','descobrir'].includes(r.regua) || r.objetivo === 'caixa' ? porArea.filter((_, i) => i % 3 === 0).map(([t, g]) => ['novo:' + t, g]) : [];
   const vistos = new Set(); const fila = [...meus, ...intercalar(porArea, porArea.slice(Math.ceil(porArea.length / 2)), formato, recentes)];
   return fila.filter(([t]) => !vistos.has(t) && vistos.add(t)).slice(0, max);
 }
