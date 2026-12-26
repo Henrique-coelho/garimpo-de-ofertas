@@ -76,7 +76,7 @@ async function coletar({max=Infinity, avisar=()=>{}, apos=async()=>{}}={}) {
     const t=pendente.get(agenda?1:0);
     if(!t) break;
     const s=ritmo.reservar('busca');
-    if(s.trava>Date.now() || !s.restam) {
+    if(s.trava>Date.now()) {
       avisar({fase:'limite',ate:s.ate,texto:'Coleta parada. Próxima janela em '+new Date(s.ate).toLocaleString('pt-BR')});
       return false;
     }
@@ -93,7 +93,7 @@ async function coletar({max=Infinity, avisar=()=>{}, apos=async()=>{}}={}) {
     } catch {
       avisar({fase:'parou',texto:'Erro ao consultar a biblioteca. Coleta parada sem nova tentativa.'});
       return false;
-    } finally { nav?.fechar(); }
+    } finally { nav?.fechar(); ritmo.concluirBusca(); }
     if(r.travou || (!r.lista.length && ++vazios>=2)) {
       ritmo.suspender(r.retry);
       avisar({fase:'limite',texto:'Sinal de limite ou respostas vazias. Coleta suspensa por pelo menos 24 h. Retome manualmente.'});

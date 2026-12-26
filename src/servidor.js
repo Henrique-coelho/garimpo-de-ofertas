@@ -13,7 +13,7 @@ let filho = null;
 function ligar(agenda = false) {
   if (filho || EXEMPLO) return;
   const s=ritmo.situacao('busca');
-  if (s.trava>Date.now() || !s.restam) throw Error('Limite ativo até '+new Date(s.ate).toLocaleString('pt-BR'));
+  if (s.trava>Date.now()) throw Error('Limite ativo até '+new Date(s.ate).toLocaleString('pt-BR'));
   if(!agenda) gravar('agendaPausada',false);
   filho = fork(path.join(__dirname, 'garimpar.js'), ['--dados', PASTA, ...(agenda ? ['--agenda'] : [])], { stdio: ['ignore', 'ignore', 'pipe', 'ipc'], execArgv: ['--no-warnings'] });
   let erro = ''; filho.stderr.on('data', (d) => { erro = (erro + d).slice(-600); });

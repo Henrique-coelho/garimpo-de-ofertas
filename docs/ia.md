@@ -25,7 +25,7 @@ Instale previamente o modelo visual no Ollama local. Use apenas modelos locais e
 
 ## Ritmo da coleta
 
-A análise do acervo usa serviços locais. A coleta da biblioteca é separada. O fork limita o início de buscas a uma a cada cinco minutos e no máximo doze por janela móvel de 24 horas por banco, incluindo buscas agendadas e tentativas com erro. Cada abertura de página pode gerar várias requisições do navegador. Não há rolagem automatizada. O orçamento registra cada tentativa antes da abertura e permanece após reiniciar.
+A análise do acervo usa serviços locais. A coleta da biblioteca é separada. O fork aguarda de 25 a 45 segundos após cada busca, sem um teto diário de termos. Cada abertura de página pode gerar várias requisições do navegador. Não há rolagem automatizada. A próxima abertura permitida fica registrada no banco.
 
 Ao detectar limitação, bloqueio ou dois resultados vazios consecutivos, o coletor interrompe a fila e suspende o agendamento. Aguarde pelo menos 24 horas ou o prazo maior indicado pelo servidor e retome manualmente. Não mantenha dois coletores em bancos diferentes ativos ao mesmo tempo.
 
