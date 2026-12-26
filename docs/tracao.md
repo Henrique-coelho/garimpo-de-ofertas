@@ -22,6 +22,14 @@ Cada termo do perfil atual volta a ficar disponível 24 horas depois da última 
 
 Na régua Descoberta ampla, o perfil de baixo esforço aceita uma oferta recente desde o primeiro anúncio. A opção Amplo gera até 720 buscas incluindo consultas por lançamentos e por anúncios mais antigos. Os critérios de expansão continuam separados.
 
+## Descoberta em volume
+
+Em Ofertas de baixo esforço, o tamanho Volume gera até 3.600 buscas únicas, alternando públicos e entregas digitais. As consultas por palavra se dividem entre anúncios dos últimos 21 dias e anúncios mais antigos. A primeira passagem por uma fila cheia leva no mínimo 60 horas, além do carregamento, processamento e eventuais revisitas prioritárias. As 24 horas representam o tempo mínimo antes de recolocar uma busca na fila. O intervalo efetivo pode ser maior.
+
+O contador de buscas inclui o histórico da base. Cada busca pode encontrar zero, uma ou várias ofertas. Anúncios que levam ao mesmo destino podem ser agrupados. As candidatas são ofertas que passaram pelo filtro. Os números não medem vendas.
+
+Em Radar → Tração, a seleção para investigar mostra até 15 candidatas por nota, com uma por página principal e até três por tema. Exige pelo menos dois anúncios e, além disso, dois textos diferentes ou 30 dias de atividade. Ofertas com expansão observada ficam na seção própria. Para ver todas as candidatas, use Explorar → Baixo esforço.
+
 ## Pausas
 
 Buscas registra até 100 eventos locais. Erros preservam o termo pendente para revisão manual. Um HTTP 429 informa limitação naquela requisição. Um pedido de login, texto de aviso, erro técnico ou resposta vazia não comprovam suspensão da conta. Se uma única abertura de página retornar um documento 403 e o próprio navegador receber um documento 200 na mesma URL e no mesmo quadro, o coletor confere se o segundo documento é o final e grava apenas anúncios cujos IDs aparecem na tela. Sem nenhuma correspondência, só aceita uma busca vazia se não houver anúncios extraídos e a tela informar zero resultados. Essa recuperação fica registrada em Buscas. Uma falha adicional, um prazo de espera ou um documento final não confirmado interrompe a rodada. O coletor respeita Retry-After e espera um minuto após cada consulta. Os limites próprios de mídia e leitura de páginas permanecem separados.

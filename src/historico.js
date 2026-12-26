@@ -48,6 +48,8 @@ function radar() {
     const movimento=movimentos.get(o.chave);
     return { ...o, movimento, paginaId:movimento?.pagina||pagina.get(o.chave)?.p, ...diagnostico(o) };
   });
+  const prioridade=require('./descoberta.js').selecionar(itens.filter(o=>!o.movimento?.estado.startsWith('Expansão')));
+  for(const o of prioridade)o.prioridade=true;
   return { itens, buscas: db.prepare('SELECT termo,estado,lidos,lido_em,dias FROM termos LEFT JOIN agenda USING(termo) ORDER BY dias IS NULL, lido_em DESC').all(), series: evolucao() };
 }
 module.exports = { registrar, evolucao, agendar, repetir, radar };

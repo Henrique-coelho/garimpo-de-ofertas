@@ -54,7 +54,7 @@ const BLOCOS = [
       ['dor', 'O problema', 'não consigo cobrar, multa da vigilância'], ['desejo', 'O que ele quer', 'fechar mais clientes, agenda cheia'], ['categoria', 'O que ele procura', 'planilha, contrato, aplicativo']] },
     { id: 'concorrentes', tipo: 'texto', titulo: 'Já conhece alguém que vende isso?', ajuda: 'Nome da página ou link da Biblioteca de Anúncios. Um por linha.', exemplo: 'Nome da página do concorrente', linhas: true },
     uma('tamanho', 'De quanto vai ser o primeiro garimpo?', 'Leva perto de 1 minuto por busca, sem pressa, pra não sobrecarregar a Biblioteca.', [
-      ['30', 'Rápido', '30 buscas, uns 30 minutos'], ['120', 'Médio', '120 buscas, umas 2 horas'], ['400', 'Completo', '400 buscas, umas 7 horas'], ['720','Amplo','Até 720 buscas, pelo menos 12 horas']]),
+      ['30', 'Rápido', '30 buscas, uns 30 minutos'], ['120', 'Médio', '120 buscas, umas 2 horas'], ['400', 'Completo', '400 buscas, umas 7 horas'], ['720','Amplo','Até 720 buscas, pelo menos 12 horas'], ['3600','Volume','Até 3.600 buscas para ofertas de baixo esforço, pelo menos 60 horas com a fila cheia']]),
   ] },
 ];
 const PERGUNTAS = BLOCOS.flatMap((b) => b.perguntas);
@@ -162,7 +162,14 @@ function termos(r) {
     const setores=[...niches,'viagem','idiomas','estudos','aniversário','rotina infantil','finanças pessoais','imobiliária','maquiagem','jardinagem','costura','desenho','música','barbearia','loja online','organização da casa','empreendedorismo','decoração de festas','redes sociais'];
     const tipos=['kit','planilha','modelos','pack','guia','PDF','atividades','calculadora','templates','arquivos','checklist','planner'];
     const cruzamentos=tipos.flatMap((_,j)=>setores.map((n,i)=>tipos[(j+i)%tipos.length]+' '+n));
-    const base=[...new Set([...meus.map(x=>x[0]),...intercalar(formatos,extras),...cruzamentos])];
+    const descoberta=max>720?require('./descoberta.js').ampliar():[];
+    const conjunto=[...meus.map(x=>x[0]),...intercalar(formatos,extras),...intercalar(descoberta,cruzamentos)];
+    const vistos=new Set();
+    const base=conjunto.filter(t=>{
+      const k=t.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/\s+/g,' ').trim();
+      if(vistos.has(k))return false;
+      vistos.add(k);return true;
+    });
     return base.flatMap(t=>t.startsWith('pagina:')?[[t,'concorrente']]:[[t,'digital'],['novo:'+t,'descoberta']]).slice(0,max);
   }
   const porArea = intercalar(...areas.map((a) => de(a, palavrasDe[a])));

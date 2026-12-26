@@ -35,6 +35,7 @@ export function laboratorio({api,esc,grana,avisar,ir,topo,estado}) {
   const padrao=()=>estado().perfil?.objetivo==='volume'?'Baixo esforço':'Recentes';
   const filtros = {
     'Baixo esforço':simples,
+    'Prioridades para investigar':o=>o.prioridade,
     'Expansão observada ou sustentada':o=>simples(o)&&alta(o),
     'Expansão sustentada':o=>simples(o)&&o.movimento?.estado==='Expansão sustentada',
     'Sazonais':o=>simples(o)&&o.epoca,
@@ -96,7 +97,10 @@ export function laboratorio({api,esc,grana,avisar,ir,topo,estado}) {
     <div id="saldo" aria-live="polite">${resultado(l)}</div>`;
   }
 
+  let paginaHistorico=0;
   function monitor() {
+    const paginas=Math.max(1,Math.ceil(dados.buscas.length/50));
+    paginaHistorico=Math.min(paginas-1,Math.max(0,paginaHistorico));
     const series = new Map(dados.series.map(x=>[x.termo,x]));
     return `<div class="grupo pad pilha"><h2>Repetir buscas</h2>
     ${estado().andamento.exemplo?'':`<div class="linha">
@@ -106,7 +110,8 @@ export function laboratorio({api,esc,grana,avisar,ir,topo,estado}) {
     <p>O agendamento usa a data da última leitura e funciona com o servidor aberto. Ao ativá-lo, o coletor consulta a Meta e usa as opções de coleta salvas. Para repetir uma vez, enfileire e ligue o garimpo em Buscas.</p>
     <p class="fraco">Compare a quantidade observada na mesma busca em dias distintos. A biblioteca pode devolver amostras diferentes. Uma queda não confirma que os anúncios foram encerrados.</p>
     ${botao('buscas','Abrir Buscas')}</div>
-    ${dados.buscas.map(t=>{
+    <div class="linha">${paginaHistorico?botao('paginar','Anterior',paginaHistorico-1):''}<b>Página ${paginaHistorico+1} de ${paginas}</b>${paginaHistorico+1<paginas?botao('paginar','Próxima',paginaHistorico+1):''}</div>
+    ${dados.buscas.slice(paginaHistorico*50,paginaHistorico*50+50).map(t=>{
       const s=series.get(t.termo);
       const delta=s?.anterior!=null?s.n-s.anterior:null;
       const max=Math.max(...(s?.serie||[]).map(p=>p.n),1);
@@ -169,7 +174,7 @@ export function laboratorio({api,esc,grana,avisar,ir,topo,estado}) {
     <p>Exigimos pelo menos 2 anúncios a mais, alta de 30% e retenção de metade dos IDs anteriores. Para expansão sustentada, exigimos duas altas, busca por página, 5 IDs ou mais, lançamento e texto novo. A primeira tela varia e não revela gasto, vendas ou lucro.</p></div>
     <details class="grupo pad" open><summary>Temas por páginas distintas</summary>${[...temas].sort((a,b)=>b[1].altas.size-a[1].altas.size||b[1].paginas.size-a[1].paginas.size).map(([k,t])=>`<p>${esc(k)} · ${t.n} ofertas · ${t.paginas.size} páginas · ${t.altas.size} com alta</p>`).join('')}<small>Uma página principal por oferta. Páginas podem ter o mesmo dono.</small></details>
     <h2>Expansão observada</h2>${altas.map(card).join('')||'<p>Nenhuma alta confirmada na amostra por enquanto.</p>'}
-    <h2>Para investigar · até 15 ofertas por nota</h2>${lista.filter(o=>!alta(o)).slice(0,15).map(card).join('')||'<p>Sem outras candidatas.</p>'}</section>`;
+    <h2>Prioridades para investigar</h2><p>Até 15 ofertas por nota, uma por página e até três por tema. Cada uma tem ao menos dois anúncios e dois textos diferentes ou pelo menos 30 dias de atividade com dois anúncios. A lista completa fica em Explorar.</p>${lista.filter(o=>o.prioridade).map(card).join('')||'<p>Sem outras candidatas.</p>'}</section>`;
   }
   let premissasAf={comissao:50,credito:90,estorno:10,conversao:2,cpc:0.7,verba:150};
   function afiliados(){
@@ -229,6 +234,7 @@ export function laboratorio({api,esc,grana,avisar,ir,topo,estado}) {
     }
     if (lab==='buscas') return ir('buscas');
     if (lab==='exportar') return baixar(secao,secao==='Testes'?dados.testes:selecionadas());
+    if(lab==='paginar') paginaHistorico=Number(v);
     if (lab==='aba') secao=v;
     if (lab==='mais') { limite+=20; $('#achados').innerHTML=lista(); return; }
     if (lab==='calcular') return calcular(false);

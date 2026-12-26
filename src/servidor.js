@@ -62,7 +62,7 @@ const GET = {
   radar: () => Lab.painel(perfil()),
   estado: () => ({ perfil: perfil(), feito: Boolean(ler('perfil')), blocos: P.BLOCOS, padrao: P.PADRAO, criterios: P.CRITERIOS, areas: Object.fromEntries(Object.entries(AREAS).map(([k, [n]]) => [k, n])), funis: FUNIS, tags: Object.fromEntries(Object.entries(TAGS).map(([k, t]) => [k, { nome: t.nome, ajuda: t.ajuda, leitura: !t.regra }])), produto: produto(), campos: Produto.CAMPOS, modelos: MODELOS, andamento: andamento() }),
   andamento, voce, ofertas, oferta: (q) => oferta(q.get('chave')), mercado: (q) => mercado(AREAS[q.get('area')] ? q.get('area') : ''),
-  termos: () => todos("SELECT termo, grupo, estado, total, lidos, lido_em FROM termos ORDER BY estado='pendente' DESC, CASE WHEN estado='pendente' THEN ordem END, lido_em DESC LIMIT 1500"),
+  termos: () => todos("SELECT termo, grupo, estado, total, lidos, lido_em FROM termos ORDER BY estado='pendente' DESC, CASE WHEN estado='pendente' THEN ordem END, lido_em DESC"),
   ideias: (q) => { const p = produto(); const sat = mercado(perfil().areas.length === 1 ? perfil().areas[0] : '').angulos.filter((a) => a.estado === 'saturado').map((a) => a.k); return { exemplo: Produto.vazio(p), itens: ideias(Produto.vazio(p) ? Produto.EXEMPLO : p, { aparecer: perfil().aparecer, saturados: sat, volta: Math.max(0, Number(q.get('volta')) || 0) }) }; },
   pagina: (q) => { const { faltam, exemplo } = montar(q.get('modelo'), produto()); return { faltam, exemplo }; },
   anuncios: (q) => todos(`SELECT a.id, a.pagina, a.titulo, a.texto, a.variacoes, a.inicio, mi.img foto, mi.video filme, o.chave, e.sua FROM ads a JOIN oferta_ad oa ON oa.ad=a.id JOIN ofertas o ON o.chave=oa.chave JOIN extra e ON e.chave=o.chave JOIN midia mi ON mi.ad=a.id

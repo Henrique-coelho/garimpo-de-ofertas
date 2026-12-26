@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS versoes(chave TEXT, em TEXT, titulo TEXT, preco REAL,
 CREATE TABLE IF NOT EXISTS termos(termo TEXT PRIMARY KEY, grupo TEXT, ordem INTEGER, estado TEXT DEFAULT 'pendente', total TEXT, lidos INTEGER, lido_em TEXT);
 CREATE TABLE IF NOT EXISTS ads(id TEXT PRIMARY KEY, page_id TEXT, pagina TEXT, categoria TEXT, curtidas INTEGER, avatar TEXT, inicio INTEGER, variacoes INTEGER,
   formato TEXT, titulo TEXT, texto TEXT, descricao TEXT, botao TEXT, link TEXT, dominio TEXT, img TEXT, video TEXT, visto_em TEXT);
+CREATE INDEX IF NOT EXISTS termos_fila ON termos(estado,ordem);
 CREATE INDEX IF NOT EXISTS ads_pagina ON ads(page_id);
 CREATE TABLE IF NOT EXISTS ad_termo(ad TEXT, termo TEXT, PRIMARY KEY(ad, termo)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS ofertas(chave TEXT PRIMARY KEY, nome TEXT, dominio TEXT, link TEXT, paginas INTEGER, anuncios INTEGER, variacoes INTEGER, dias INTEGER, novos30 INTEGER,
