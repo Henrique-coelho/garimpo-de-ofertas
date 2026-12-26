@@ -34,7 +34,7 @@ function endereco(termo) {
   return `${base}&search_type=keyword_unordered&sort_data[mode]=total_impressions&sort_data[direction]=desc&start_date[min]=${novo ? corte : ''}&start_date[max]=${novo ? '' : corte}&q=${encodeURIComponent(termo.replace(/^novo:/, ''))}`;
 }
 async function ler(aba, termo, status) {
-  const vistos = new Map(); const esperando = new Set(); let http=null;
+  const vistos = new Map(); const esperando = new Set(); let http=null; const eventos=[];
   const somar = (txt) => {
     for (const parte of txt.split('\n')) {
       if (!parte.includes('collation_count') && !parte.includes('has_next_page')) continue;
@@ -47,6 +47,10 @@ async function ler(aba, termo, status) {
   aba.ouvir(async (d) => {
     if (d.method==='Network.responseReceived') {
       const erro=diag.resposta(d.params.response,d.params.type);
+      if(erro||d.params.type==='Document'){
+        const {type:tipo,frameId:quadro,loaderId:loader,response}=d.params;
+        eventos.push({tipo,quadro,loader,url:response.url,codigo:response.status,erro});
+      }
       if(erro) {
         const retry=Math.max(http?.retry||0,erro.retry);
         if(!http || erro.codigo===429) http=erro;
@@ -63,7 +67,9 @@ async function ler(aba, termo, status) {
   await espera(7500);
   somar(String(await aba.avaliar(`[...document.querySelectorAll('script[type="application/json"]')].map(x=>x.textContent).filter(x=>x.includes('collation_count')||x.includes('has_next_page')).join('\\n')`) || ''));
   const tela = String(await aba.avaliar('document.body.innerText') || '');
+  const frame=http?(await aba.cmd('Page.getFrameTree')).result?.frameTree?.frame:null;
   aba.ouvir(() => {});
+  http=diag.conferir(eventos,frame,tela,[...vistos.keys()]);
   return { lista: [...vistos.values()], total: /~?([\d.,]+(?:\s*mil)?)\s*resultados?/i.exec(tela)?.[1] || '', diagnostico:diag.classificar(tela,vistos.size,http) };
 }
 

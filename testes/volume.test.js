@@ -42,6 +42,18 @@ test('distingue zero explícito, falha de leitura, login e recusa HTTP',()=>{
   D.registrar(http);assert.ok(R.situacao('busca').trava>=agora+180000);
   assert.equal(ler('agendaPausada'),true);
 });
+test('aceita só a substituição automática confirmada pelo documento final e pelos IDs visíveis',()=>{
+  const frame={id:'principal',loaderId:'novo'},tela='IDs 12345678 e 98765432',ids=['12345678','98765432'];
+  const url='https://www.facebook.com/ads/library/?q=kit';
+  const a={url,tipo:'Document',quadro:frame.id,loader:'velho',codigo:403,erro:D.resposta({url,status:403},'Document')};
+  const b={url,tipo:'Document',quadro:frame.id,loader:'novo',codigo:200};
+  const codigo=(l,t=tela)=>D.conferir(l,frame,t,ids).codigo;
+  assert.equal(codigo([a,b]),'ok');
+  for(const l of [[a],[a,{...b,url:url+'2'}],[a,{...b,quadro:'outro'}],[a,{...b,loader:'errado'}],[a,b,a],[a,b,{...a,tipo:'XHR'}],[{...a,erro:{codigo:403,retry:60}},b]])assert.equal(codigo(l),403);
+  assert.equal(codigo([a,b],'12345678'),403);
+  assert.equal(codigo([a,b],'temporariamente bloqueado '+tela),403);
+  assert.equal(codigo([a,b,{erro:{codigo:429,retry:10}}]),429);
+});
 test('prioriza página, kits e planilhas e exclui suporte e risco técnico',()=>{
   const p=P.limpar({objetivo:'volume',concorrentes:'12345678',tamanho:'400'});
   const termos=P.termos(p).map(x=>x[0]);
