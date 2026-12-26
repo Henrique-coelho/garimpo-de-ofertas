@@ -1,3 +1,4 @@
+import { estudio } from './ia.js';
 const destino = o => { try { const u = new URL(o.link); return u.hostname+u.pathname; } catch { return o.chave; } };
 const dia = em => em ? new Date(em).toLocaleDateString('pt-BR') : 'Sem leitura';
 const numero = n => n == null ? '—' : n.toLocaleString('pt-BR',{maximumFractionDigits:2});
@@ -124,9 +125,19 @@ export function laboratorio({api,esc,grana,avisar,ir,topo,estado}) {
     <details class="grupo pad"><summary>Matriz A/B · três pares de anúncios</summary>
     <p>${ideias.exemplo?'Exemplo. Cadastre seu produto em Criar.':'Baseada no seu produto.'} Compare A e B do mesmo par mantendo o restante do roteiro igual. Acompanhe o CPA e confira a margem.</p>
     ${tabela(['Par','Formato','Gancho',''],plano)}</details>
-    ${dados.testes.length?tabela(['Hipótese','Variante','CTR','Conversão','CPA','ROAS','Saldo',''],dados.testes.map(t=>[esc(t.nome)+'<br>'+dia(t.em),esc(t.variante),t.impressoes?numero(100*t.cliques/t.impressoes)+'%':'—',t.cliques?numero(100*t.vendas/t.cliques)+'%':'—',t.vendas?valor(t.gasto/t.vendas):'—',t.gasto?numero(t.receita/t.gasto)+'×':'—',valor(t.receita-t.custos-t.gasto),botao('excluir','Excluir',esc(t.id))]))+botao('exportar','Exportar resultados em JSON'):''}`;
+    ${dados.testes.length?tabela(['Hipótese','Variante','CTR','Conversão','CPA','ROAS','Saldo',''],dados.testes.map(t=>[esc(t.nome)+'<br>'+dia(t.em)+(t.criativo?'<br><button class="nome" data-ia="abrir" data-id="'+esc(t.criativo)+'">Ver referência</button>':''),esc(t.variante),t.impressoes?numero(100*t.cliques/t.impressoes)+'%':'—',t.cliques?numero(100*t.vendas/t.cliques)+'%':'—',t.vendas?valor(t.gasto/t.vendas):'—',t.gasto?numero(t.receita/t.gasto)+'×':'—',valor(t.receita-t.custos-t.gasto),botao('excluir','Excluir',esc(t.id))]))+botao('exportar','Exportar resultados em JSON'):''}`;
   }
-  const abas={Explorar:explorar,Comparar:comparar,Simulador:simular,Histórico:monitor,Testes:testes};
+  const studio=estudio({api,esc,avisar,ir,teste:async(nome,variante,origem)=>{
+    secao='Testes';
+    await ir('radar',1);
+    const f=$('#experimento');
+    const ad=document.createElement('input');
+    ad.type='hidden'; ad.name='criativo'; ad.value=origem; f.append(ad);
+    f.elements.nome.value=nome.slice(0,150);
+    f.elements.variante.value=variante.slice(0,80);
+    f.elements.impressoes.focus();
+  }});
+  const abas={Explorar:explorar,'Criativos IA':studio.abrir,Comparar:comparar,Simulador:simular,Histórico:monitor,Testes:testes};
   async function abrir() {
     dados = await api('radar');
     for (const k of escolhidas) if (!dados.itens.some(o=>o.chave===k)) escolhidas.delete(k);
@@ -158,6 +169,7 @@ export function laboratorio({api,esc,grana,avisar,ir,topo,estado}) {
     if (lab==='preencher') {
       const m=JSON.parse(v);
       const f=$('#experimento');
+      f.elements.criativo?.remove();
       f.elements.nome.value=m.nome.slice(0,150);
       f.elements.variante.value=m.variante.slice(0,80);
       f.elements.impressoes.focus();
@@ -203,5 +215,5 @@ export function laboratorio({api,esc,grana,avisar,ir,topo,estado}) {
       if (e.target.id==='experimento') { await api('experimento',Object.fromEntries(new FormData(e.target))); await ir('radar',1); }
     } catch(err) { avisar(err.message); }
   });
-  return {abrir,acao};
+  return {abrir,acao,ia:b=>{secao='Criativos IA';return studio.acao(b);}};
 }

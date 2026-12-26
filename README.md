@@ -6,6 +6,10 @@ Roda no seu computador. Sem conta, sem senha, sem mensalidade e sem chave de IA.
 
 ![Tela Pra você, com as ofertas ordenadas pela nota de quem usa](docs/fotos/voce.jpg)
 
+## Estúdio de criativos com IA local
+
+Em Radar → Criativos IA, compare imagens, vídeos e anúncios semelhantes, confira transcrições e teste novos ganchos. A análise usa arquivos salvos no computador. Veja [dependências, controles de coleta e instruções](docs/ia.md).
+
 ## Radar de campanhas
 
 Este fork acrescenta comparação de ofertas, histórico diário por busca e anunciante,
@@ -104,7 +108,7 @@ Tudo o que ele acha fica na pasta `dados/`, no seu computador. Pra recomeçar do
 
 ## Antes de usar
 
-- **Os termos da Meta restringem coleta automática.** A biblioteca é pública e o programa lê devagar, sem login e sem disfarce, mas a decisão e o risco de usar são seus. Se a Meta pedir pausa, ele espera 40 minutos. Não tire as pausas.
+- **Os termos da Meta restringem coleta automática.** A biblioteca é pública e o programa lê devagar, sem login e sem disfarce, mas a decisão e o risco de usar são seus. O fork admite uma abertura de busca a cada cinco minutos e até 12 em 24 horas. Quando detecta bloqueio, para por pelo menos 24 horas e exige retomada manual.
 - **Aproveite a ideia, não copie.** Texto, imagem, vídeo e marca dos anúncios são de quem fez. O que foi guardado serve pra estudo.
 - **Não invente prova.** Os modelos escondem a seção de prova e a de urgência quando você não preenche.
 - **Os modelos não são consultoria jurídica.** Confira garantia, rodapé e política de privacidade do seu caso.

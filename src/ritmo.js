@@ -1,0 +1,23 @@
+const {ler,gravar,lote}=require('./banco.js');
+const DIA=86400000;
+const regras={busca:[300000,12],midia:[30000,36],pagina:[60000,12]};
+function situacao(tipo, agora=Date.now()) {
+  const [intervalo,max]=regras[tipo];
+  const registros=ler('ritmo:'+tipo,[]).filter(t=>t>agora-DIA);
+  const trava=ler('trava',0);
+  const ate=Math.max(trava,(registros.at(-1)||0)+intervalo,registros.length>=max?registros[0]+DIA:0);
+  return {registros,restam:Math.max(0,max-registros.length),ate,espera:Math.max(0,ate-agora),trava};
+}
+function reservar(tipo, agora=Date.now()) {
+  return lote(()=>{
+    const s=situacao(tipo,agora);
+    if(!s.espera) gravar('ritmo:'+tipo,[...s.registros,agora]);
+    return s;
+  });
+}
+function suspender(segundos=0) {
+  const ate=Date.now()+Math.max(DIA,Number.isFinite(segundos)?segundos*1000:0);
+  gravar('trava',Math.max(ler('trava',0),ate));
+  gravar('agendaPausada',true);
+}
+module.exports={situacao,reservar,suspender};

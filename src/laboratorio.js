@@ -4,7 +4,7 @@ const { radar, repetir } = require('./historico.js');
 const { familia } = require('./sinais.js');
 
 function painel(perfil) {
-  return { ...radar(), coleta:ler('coleta',{paginas:true,midia:true}), premissas:ler('premissas',{...padrao,...perfil.custos,verba:Number(perfil.verba)||500}), testes:ler('experimentos',[]) };
+  return { ...radar(), coleta:ler('coleta',{paginas:false,midia:false}), premissas:ler('premissas',{...padrao,...perfil.custos,verba:Number(perfil.verba)||500}), testes:ler('experimentos',[]) };
 }
 function simular({ valores, salvar }) {
   const v = limpar(valores);
@@ -36,6 +36,7 @@ function experimento(b) {
   }
   if (dados.cliques>dados.impressoes || dados.vendas>dados.cliques) throw Error('Revise a sequência de impressões, cliques e compras.');
   if (lista.length>=1000) throw Error('Limite de 1.000 testes. Exporte antes de remover testes antigos.');
+  if (b.criativo && /^\d+$/.test(b.criativo) && db.prepare('SELECT 1 FROM laudos WHERE ad=?').get(b.criativo)) dados.criativo=b.criativo;
   lista.unshift({ id:require('node:crypto').randomUUID(), em:new Date().toISOString(), nome, variante:String(b.variante||'').slice(0,80), ...dados });
   gravar('experimentos',lista);
   return lista;

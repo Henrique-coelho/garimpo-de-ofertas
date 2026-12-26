@@ -8,13 +8,18 @@ const PAINEL = path.join(RAIZ, 'painel'); const TIPO = { '.html': 'text/html; ch
 const um = (sql, ...a) => db.prepare(sql).get(...a); const todos = (sql, ...a) => db.prepare(sql).all(...a);
 
 /* ---------- garimpo rodando ---------- */
+const ritmo=require('./ritmo.js');
 let filho = null;
 function ligar(agenda = false) {
-  if (filho || EXEMPLO) return; filho = fork(path.join(__dirname, 'garimpar.js'), ['--dados', PASTA, ...(agenda ? ['--agenda'] : [])], { stdio: ['ignore', 'ignore', 'pipe', 'ipc'], execArgv: ['--no-warnings'] });
+  if (filho || EXEMPLO) return;
+  const s=ritmo.situacao('busca');
+  if (s.trava>Date.now() || !s.restam) throw Error('Limite ativo até '+new Date(s.ate).toLocaleString('pt-BR'));
+  if(!agenda) gravar('agendaPausada',false);
+  filho = fork(path.join(__dirname, 'garimpar.js'), ['--dados', PASTA, ...(agenda ? ['--agenda'] : [])], { stdio: ['ignore', 'ignore', 'pipe', 'ipc'], execArgv: ['--no-warnings'] });
   let erro = ''; filho.stderr.on('data', (d) => { erro = (erro + d).slice(-600); });
   filho.on('exit', (c) => { if (c && erro) gravar('andamento', { fase: 'parou', texto: 'O garimpo parou: ' + (/Error: (.+)/.exec(erro)?.[1] || erro.split('\n')[0]).slice(0, 200), em: Date.now() }); filho = null; });
 }
-const desligar = () => { filho?.send('parar'); };
+const desligar = () => { gravar('agendaPausada',true); filho?.send('parar'); };
 process.on('exit', () => filho?.kill()); for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(0));
 
 /* ---------- consultas ---------- */
@@ -46,9 +51,11 @@ function oferta(chave) {
     ads: todos('SELECT a.id, a.page_id, a.pagina, a.titulo, a.texto, a.inicio, a.variacoes, a.img, a.video, mi.img foto, mi.video filme FROM oferta_ad oa JOIN ads a ON a.id=oa.ad LEFT JOIN midia mi ON mi.ad=a.id WHERE oa.chave=? ORDER BY a.variacoes DESC, a.inicio LIMIT 24', chave) };
 }
 const contagem = () => ({ anuncios: um('SELECT count(*) n FROM ads').n, ofertas: um('SELECT count(*) n FROM ofertas').n, passaram: um(`SELECT count(*) n FROM ofertas o WHERE ${candidata(undefined, 'o.')}`).n, lidas: um('SELECT count(*) n FROM analises').n, buscas: um('SELECT count(*) n FROM termos').n, feitas: um("SELECT count(*) n FROM termos WHERE estado<>'pendente'").n });
-const andamento = () => ({ rodando: Boolean(filho), exemplo: EXEMPLO, ...(ler('andamento', {})), contagem: contagem() });
+const andamento = () => ({ ritmo:ritmo.situacao('busca'), rodando: Boolean(filho), exemplo: EXEMPLO, ...(ler('andamento', {})), contagem: contagem() });
 const Lab = require('./laboratorio.js');
+const IA = require('./inteligencia.js');
 const GET = {
+  iaBiblioteca: IA.biblioteca, iaEstado: IA.estado, iaLaudo:q=>IA.laudo(q.get('id')),
   radar: () => Lab.painel(perfil()),
   estado: () => ({ perfil: perfil(), feito: Boolean(ler('perfil')), blocos: P.BLOCOS, padrao: P.PADRAO, criterios: P.CRITERIOS, areas: Object.fromEntries(Object.entries(AREAS).map(([k, [n]]) => [k, n])), funis: FUNIS, tags: Object.fromEntries(Object.entries(TAGS).map(([k, t]) => [k, { nome: t.nome, ajuda: t.ajuda, leitura: !t.regra }])), produto: produto(), campos: Produto.CAMPOS, modelos: MODELOS, andamento: andamento() }),
   andamento, voce, ofertas, oferta: (q) => oferta(q.get('chave')), mercado: (q) => mercado(AREAS[q.get('area')] ? q.get('area') : ''),
@@ -60,6 +67,7 @@ const GET = {
 };
 const texto = (t, n) => String(t ?? '').trim().slice(0, n);
 const POST = {
+  iaIniciar:IA.iniciar, iaParar:IA.parar,
   coleta: b => {
     const opcoes = { paginas: b.paginas === true, midia: b.midia === true };
     gravar('coleta', opcoes);
@@ -112,7 +120,7 @@ const servidor = http.createServer(async (req, res) => {
       res.writeHead(200, { 'content-type': TIPO['.html'], 'cache-control': 'no-store', ...(p === '/previa' ? { 'content-security-policy': CSP_PREVIA } : { 'content-disposition': `attachment; filename="pagina-${m}.html"` }) }); return res.end(html);
     }
     if (p === '/relatorio.md') { res.writeHead(200, { 'content-type': 'text/markdown; charset=utf-8', 'content-disposition': 'attachment; filename="garimpo.md"' }); return res.end(relatorio(AREAS[u.searchParams.get('area')] ? u.searchParams.get('area') : '')); }
-    if (p.startsWith('/api/')) { if (!Object.hasOwn(GET, nome)) return json(404, { erro: 'não existe' }); const r = GET[nome](u.searchParams); return r ? json(200, r) : json(404, { erro: 'não achei' }); }
+    if (p.startsWith('/api/')) { if (!Object.hasOwn(GET, nome)) return json(404, { erro: 'não existe' }); const r = await GET[nome](u.searchParams); return r ? json(200, r) : json(404, { erro: 'não achei' }); }
     if (p.startsWith('/midia/')) return arquivo(req, res, path.join(DIR, path.basename(p)));
     return arquivo(req, res, path.join(PAINEL, p === '/' ? 'index.html' : path.basename(p)));
   } catch (e) { if (!res.headersSent) json(400, { erro: e.message }); else res.end(); }
@@ -126,7 +134,7 @@ if (!EXEMPLO) {
     try {
       const hoje = new Date().toISOString().slice(0,10);
       if (dia !== hoje) { agrupar(); dia = hoje; }
-      if (require('./historico.js').agendar()) ligar(true);
+      if (!ler('agendaPausada',false) && !ritmo.situacao('busca').espera && require('./historico.js').agendar()) ligar(true);
     } catch (e) { console.error(e.message); }
   }, 60000).unref();
 }

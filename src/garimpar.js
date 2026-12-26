@@ -17,21 +17,17 @@ function enfileirar(lista) {
 }
 async function principal() {
   if (!db.prepare('SELECT 1 FROM termos LIMIT 1').get()) enfileirar(termos(limpar(ler('perfil', {}))));
-  const i = process.argv.findIndex((x, k) => k > 1 && /^\d+$/.test(x)); let lendo = true;
-  const buscas = coletar({ max: i > 0 ? Number(process.argv[i]) : Infinity, avisar }).finally(() => { lendo = false; });
-  const resto = (async () => {
-    await espera(90000);
-    for (;;) {
-      const ultima = !lendo;
+  const i = process.argv.findIndex((x, k) => k > 1 && /^\d+$/.test(x));
+  const terminou=await coletar({ max:i>0?Number(process.argv[i]):Infinity, avisar, apos:async()=>{
+    agrupar();
+    const opcoes=ler('coleta',{paginas:false,midia:false});
+    if(opcoes.paginas && !require('./ritmo.js').reservar('pagina').espera) {
+      await abrirPaginas({quantas:1,abas:1});
       agrupar();
-      const opcoes = ler('coleta', { paginas:true, midia:true });
-      const p = opcoes.paginas ? await abrirPaginas() : { ok:0, ruim:0 };
-      const m = opcoes.midia && tamanho() < LIMITE_GB ? await guardarMidia() : 0;
-      if (p.ok || m) { agrupar(); avisar({ fase: 'paginas', texto: `${p.ok} páginas abertas e ${m} criativos guardados` }); }
-      if (!p.ok && !p.ruim && !m) { if (ultima) return; for (let s = 0; s < 24 && lendo; s++) await espera(5000); }
     }
-  })();
-  await Promise.all([buscas, resto]); avisar({ fase: 'fim', texto: 'Garimpo terminado' }); process.exit(0);
+    if(opcoes.midia && tamanho()<LIMITE_GB) await guardarMidia(1);
+  }});
+  if(!terminou) process.exit(0); avisar({ fase: 'fim', texto: 'Garimpo terminado' }); process.exit(0);
 }
 module.exports = { enfileirar };
 if (require.main === module) principal().catch((e) => { avisar({ fase: 'parou', texto: 'O garimpo parou: ' + e.message }); process.exit(1); });
